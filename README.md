@@ -107,7 +107,7 @@ No recorded audio? `node core/voice.ts videos/my-topic` generates it from `scrip
 ## Structure
 
 ```
-core/            transcribe, analyze, world (world test), scenes (contract), score (sound vocabulary), storyboard, preview, render, mix, music, review, voice, typecheck, types
+core/            transcribe, analyze, world (world test), scenes (contract), score (sound vocabulary), storyboard, preview, render, mix, music, tune (a new song per video, in Blocks), review, voice, typecheck, types
 styles/          flat2d/ — adapter, engine, theme, library, INSTALL.md, USAGE.md
                  3d/ — adapter, engine, theme, library (simple pieces), detail (textures, fur, shared set), INSTALL.md, USAGE.md
                  2.5d_cartoon/ — the 3D engine plus src/ (drawn characters, ink, lens blur, grade, painted world), INSTALL.md, USAGE.md

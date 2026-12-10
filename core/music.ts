@@ -11,11 +11,13 @@
 //     similar -> a soft swish;
 //   - a short silence of the rhythm before every stat, then a hit (the number is the strong moment);
 //   - each key's sfx sounds exactly at its word, and each scene's ambience plays under it.
-//   - "band": "story" (the default in blocks) plays a sneaky tune with bass, muted strings, marimba and bassoon; "synth" is the rest's.
+//   - "band": "story" (the default in blocks) plays a song composed for this video (core/tune.ts), from its name and its words;
+//     "music": { "seed": "2" } composes another one. "synth" is the band of the rest.
 // If you bring your own music, save it as videos/<topic>/own-music.wav and this step is skipped.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plan } from './types.ts';
+import { compose, type Kind, type Lead } from './tune.ts';
 import { MOODS, SCALES, TYPE_MOOD, type Mood, type Wave } from './score.ts';
 
 const argv = process.argv.slice(2);
@@ -27,8 +29,10 @@ const VIDEO = path.resolve(DIR);
 const E: Plan = JSON.parse(fs.readFileSync(path.join(VIDEO, 'scenes.json'), 'utf8'));
 if (E.duration == null || E.scenes.some((s) => s.t0 == null)) { console.error('scenes.json has no timings: run node core/scenes.ts first'); process.exit(1); }
 const STORY = (E.music?.band ?? (E.style === 'blocks' ? 'story' : 'synth')) === 'story';
-const BPM = Number(bpmArg ?? E.music?.bpm ?? (STORY ? 116 : 96));
-const km = /^([A-G])(#|s|b)?$/.exec(keyArg ?? E.music?.key ?? (STORY ? 'G' : 'D'));
+const wordsFile = path.join(VIDEO, 'words.json');
+const SONG = compose([path.basename(VIDEO), fs.existsSync(wordsFile) ? fs.readFileSync(wordsFile, 'utf8') : '', E.music?.seed ?? ''].join('|'));
+const BPM = Number(bpmArg ?? E.music?.bpm ?? (STORY ? SONG.bpm : 96));
+const km = /^([A-G])(#|s|b)?$/.exec(keyArg ?? E.music?.key ?? (STORY ? SONG.key : 'D'));
 if (!km) { console.error('the key must be a note: C, D, Eb, F#…'); process.exit(1); }
 const ROOT = 48 + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[km[1] as 'C'] + (km[2] === '#' || km[2] === 's' ? 1 : km[2] === 'b' ? -1 : 0);   // C3 = 48
 const SR = 48000, DUR = E.duration, N = Math.ceil(DUR * SR), TAU = 2 * Math.PI;
@@ -76,7 +80,7 @@ const riser = (tEnd: number, len = 1.2, v = 0.35) => { let y = 0; add(tEnd - len
 const impact = (t: number, v = 0.9) => { kick(t, v); let y = 0; add(t, 0.8, (u) => { y += 0.08 * (noise() - y); return y * Math.exp(-u * 5) * 2.5; }, v * 0.4); add(t, 1.4, (u) => Math.sin(TAU * (35 * u + (55 / 4) * (1 - Math.exp(-u * 4)))) * Math.exp(-u * 2.2), v * 0.6); };
 const drop = (t: number, v = 0.3) => { let y = 0; add(t, 0.9, (u) => { y += (0.3 * Math.exp(-u * 4)) * (noise() - y); return y * Math.exp(-u * 3) + 0.3 * Math.sin(TAU * (500 * u - 200 * u * u)) * Math.exp(-u * 4); }, v); };
 
-// ---- the band of the stories: a round double bass, muted strings, a marimba with the tune and a bassoon that answers
+// ---- the band of the stories: a round double bass, muted strings, and two instruments that share the tune
 type Gate = (t: number) => number;
 const contrabass = (t: number, midi: number, v: number, g: Gate, ring = 0.34) => { const f = hz(midi); add(t, 1.1, (u) => { const p = TAU * f * u, e = Math.exp(-u / ring); return (Math.sin(p) + 0.55 * Math.sin(2 * p) * e + 0.28 * Math.sin(3 * p) * e * e + 0.12 * Math.sin(4 * p) * e * e) * e * Math.min(1, u / 0.006); }, v, -0.05, g); };
 const pizz = (t: number, midi: number, v: number, pan: number, g: Gate) => { const f = hz(midi); add(t, 0.5, (u) => { const p = TAU * f * u, e = Math.exp(-u * 13); return (Math.sin(p) + 0.5 * Math.sin(2 * p) * e + 0.2 * Math.sin(3.01 * p) * e * e) * e * Math.min(1, u / 0.004); }, v, pan, g); };
@@ -87,40 +91,35 @@ const bassoon = (t: number, midi: number, len: number, v: number, pan: number, g
 };
 const brush = (t: number, v: number, g: Gate) => { let y = 0, z = 0; add(t, 0.11, (u) => { const n = noise(); y += 0.35 * (n - y); z += 0.1 * (n - z); return (y - z) * Math.sin(Math.PI * Math.min(1, u / 0.1)); }, v, 0.3, g); };
 const block = (t: number, v: number, g: Gate) => add(t, 0.09, (u) => Math.sin(TAU * 620 * u) * Math.exp(-u * 60), v, -0.4, g);
-const o = null;
-// 8 bars of eighths with swing, in semitones above the key (null = silence). chords: the bass note, then the notes of the strings
-const SONGS: Record<'sneaky' | 'bright' | 'tiptoe', { chords: number[][]; tune: (number | null)[][]; answer: (number | null)[][] }> = {
-  sneaky: {
-    chords: [[0, 3, 7], [0, 3, 7], [5, 8, 12], [7, 6, 12], [0, 3, 7], [8, 3, 12], [7, 6, 12], [0, 3, 7]],
-    tune: [[0, o, 3, o, 2, 3, o, o], [7, o, 6, 7, o, o, 3, o], [5, o, 8, o, 7, 8, o, o], [11, o, 9, o, 7, o, 6, 5], [3, o, 7, o, 6, 7, o, o], [12, o, 10, o, 8, o, 7, o], [6, 7, o, 2, o, 5, o, -1], [0, o, o, 7, o, o, 0, o]],
-    answer: [[o, o, o, o, o, o, 7, 6], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, 0, -1], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, 7, 6], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, o, o], [o, o, 3, 2, 0, o, o, o]],
-  },
-  bright: {
-    chords: [[0, 4, 7], [5, 9, 12], [7, 6, 14], [0, 4, 7], [0, 4, 7], [4, 7, 11], [7, 6, 12], [0, 4, 7]],
-    tune: [[7, o, 4, 5, 7, o, 12, o], [9, o, 12, o, 9, 7, o, o], [6, o, 9, o, 7, 6, 2, o], [4, o, 7, o, o, o, o, o], [7, o, 4, 5, 7, o, 12, o], [11, o, 7, o, 4, o, 7, o], [9, 7, 6, o, 2, o, 6, o], [7, o, o, 7, 12, o, o, o]],
-    answer: [[o, o, o, o, o, o, o, o], [o, o, o, o, o, o, 0, 2], [o, o, o, o, o, o, o, o], [o, o, o, o, 4, 2, 0, o], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, o, o], [o, o, o, o, o, o, 0, o]],
-  },
-  tiptoe: {
-    chords: [[0], [1], [0], [-1], [0], [1], [3], [-1]],
-    tune: [[0, o, o, o, o, o, o, o], [1, o, o, o, 0, o, o, o], [3, o, o, o, o, o, o, o], [o, o, 2, o, -1, o, o, o], [0, o, o, o, 7, o, o, o], [8, o, o, o, 7, o, o, o], [6, o, o, o, o, o, o, o], [o, o, 2, o, -1, o, o, o]],
-    answer: [[o, o, o, o, 0, o, -1, o], [o, o, o, o, o, o, o, o], [o, o, o, o, 0, o, -1, o], [o, o, o, o, o, o, o, o], [o, o, o, o, 0, o, -1, o], [o, o, o, o, o, o, o, o], [o, o, o, o, 3, o, 2, o], [o, o, o, o, o, o, o, o]],
-  },
+const clarinet = (t: number, midi: number, len: number, v: number, pan: number, g: Gate) => { const f = hz(midi); add(t, len, (u) => { const p = TAU * f * u + 0.04 * Math.sin(TAU * 4.8 * u); return (Math.sin(p) + 0.35 * Math.sin(3 * p) + 0.12 * Math.sin(5 * p) + 0.06 * Math.sin(2 * p)) * Math.min(1, u / 0.022) * clamp((len - u) / 0.05) * (0.7 + 0.3 * Math.exp(-u * 8)); }, v, pan, g); };
+const celesta = (t: number, midi: number, v: number, pan: number, g: Gate) => { const f = hz(midi); add(t, 1.2, (u) => { const p = TAU * f * u; return (Math.sin(p) * Math.exp(-u * 4.5) + 0.25 * Math.sin(2 * p) * Math.exp(-u * 8) + 0.1 * Math.sin(4 * p) * Math.exp(-u * 18)) * Math.min(1, u / 0.003); }, v, pan, g); };
+// n: semitones above the key; each instrument plays in its own octave
+const PLAY: Record<Lead, (t: number, n: number, len: number, v: number, pan: number, g: Gate) => void> = {
+  marimba: (t, n, _, v, pan, g) => { marimba(t, ROOT + 12 + n, v, pan, g); pizz(t, ROOT + 12 + n, v * 0.5, -pan, g); },
+  pizz: (t, n, _, v, pan, g) => { pizz(t, ROOT + 12 + n, v * 1.1, pan, g); pizz(t + 0.012, ROOT + n, v * 0.5, -pan, g); },
+  clarinet: (t, n, len, v, pan, g) => clarinet(t, ROOT + 12 + n, len, v * 0.6, pan, g),
+  celesta: (t, n, _, v, pan, g) => { celesta(t, ROOT + 24 + n, v * 0.5, pan, g); pizz(t, ROOT + 12 + n, v * 0.8, -pan, g); },
+  bassoon: (t, n, len, v, pan, g) => bassoon(t, ROOT + n, len, v, pan, g),
 };
 function story(m: Mood, bar: number, plays: (t: number) => boolean, g: Gate) {
-  const kind = m.scale === 'phrygian' ? 'tiptoe' : m.scale === 'lydian' || m.energy > 0.85 ? 'bright' : 'sneaky';
-  const b8 = ((bar % 8) + 8) % 8, song = SONGS[kind], [low, ...strings] = song.chords[b8], tb = bar * BAR;
-  const at = (i: number) => tb + (Math.floor(i / 2) + (i % 2 ? 2 / 3 : 0)) * BEAT;                  // swing: long, short
-  const play = (t: number, f: (t: number) => void) => { if (plays(t) && !quiet(t)) f(t + rnd() * 0.008); };   // nobody plays exactly on the beat
+  const kind: Kind = m.scale === 'phrygian' ? 'tiptoe' : m.scale === 'lydian' || m.energy > 0.85 ? 'bright' : 'sneaky';
+  const b8 = ((bar % 8) + 8) % 8, { bass, strings, tune, answer } = SONG.bars[kind][b8], next = SONG.bars[kind][(b8 + 1) % 8].bass, tb = bar * BAR;
+  const at = (i: number) => tb + (Math.floor(i / 2) + (i % 2 ? SONG.swing : 0)) * BEAT;
+  const play = (i: number, f: (t: number) => void) => { const t = at(i); if (plays(t) && !quiet(t)) f(t + rnd() * 0.008); };   // nobody plays exactly on the beat
+  const low = (i: number, n: number, v: number, ring = 0.34) => { send = 0.12; play(i, (t) => contrabass(t, ROOT - 12 + n, v, g, ring)); };
+  const chords = (i: number) => { send = 0.25; play(i, (t) => strings.forEach((n, j) => pizz(t + j * 0.006, ROOT + n, 0.12, 0.4 - 0.25 * j, g))); };
+  const fifth = bass - 5 < -7 ? bass + 7 : bass - 5;
+  if (kind === 'tiptoe') for (const i of [0, 2, 4, 6]) low(i, bass, i ? 0.3 : 0.4, 0.16);
+  else if (SONG.groove === 'tango') { low(0, bass, 0.4); low(3, bass, 0.26, 0.2); low(4, fifth, 0.3); chords(2); chords(6); }
+  else if (SONG.groove === 'walk') { low(0, bass, 0.4); low(2, strings[0] - 12 < -8 ? strings[0] : strings[0] - 12, 0.28, 0.26); low(4, fifth, 0.3, 0.26); low(6, next === bass ? bass : next - 1, 0.28, 0.2); chords(3); chords(7); }
+  else { low(0, bass, 0.4); low(4, fifth, 0.3); chords(2); chords(6); }
   send = 0.12;
-  for (let b = 0; b < 4; b++) {
-    if (b % 2 === 0 || kind === 'tiptoe') play(at(2 * b), (t) => contrabass(t, ROOT - 12 + low - (b === 2 && kind !== 'tiptoe' ? 5 : 0), b ? 0.3 : 0.4, g, kind === 'tiptoe' ? 0.16 : 0.34));
-    else { send = 0.25; play(at(2 * b), (t) => strings.forEach((n, j) => pizz(t + j * 0.006, ROOT + n, 0.12, 0.4 - 0.25 * j, g))); send = 0.12; }
-    if (kind !== 'tiptoe') play(at(2 * b + 1), (t) => brush(t, 0.1, g));
-  }
-  if (b8 % 4 === 3) play(at(7), (t) => block(t, 0.1, g));
+  if (kind !== 'tiptoe') for (const i of [1, 3, 5, 7]) play(i, (t) => brush(t, 0.1, g));
+  if (b8 % 4 === 3) play(7, (t) => block(t, 0.1, g));
   send = 0.35;
-  song.tune[b8].forEach((n, i) => { if (n !== null) play(at(i), (t) => { const v = i % 4 === 0 ? 0.3 : 0.24; marimba(t, ROOT + 12 + n, v, 0.12, g); pizz(t, ROOT + 12 + n, v * 0.5, -0.1, g); }); });
-  song.answer[b8].forEach((n, i) => { if (n !== null) play(at(i), (t) => bassoon(t, ROOT + n, BEAT * (i % 2 ? 0.3 : 0.45), 0.2, -0.3, g)); });
+  const until = (line: (number | null)[], i: number) => { let j = i + 1; while (j < 8 && line[j] === null) j++; return Math.min((at(j) - at(i)) * 0.8, BEAT * 0.8); };   // short notes, but as long as the tune allows
+  tune.forEach((n, i) => { if (n !== null) play(i, (t) => PLAY[SONG.lead](t, n, until(tune, i), i % 4 === 0 ? 0.3 : 0.24, 0.12, g)); });
+  answer.forEach((n, i) => { if (n !== null) play(i, (t) => PLAY[SONG.reply](t, n, until(answer, i), 0.2, -0.3, g)); });
   send = 0;
 }
 // a small room around the band: four echoes that feed themselves and two that blur them
@@ -219,5 +218,5 @@ buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24); b
 buf.write('data', 36); buf.writeUInt32LE(N * 4, 40);
 for (let i = 0; i < N; i++) { buf.writeInt16LE(Math.round(Math.tanh(L[i]) * 32000), 44 + i * 4); buf.writeInt16LE(Math.round(Math.tanh(R[i]) * 32000), 46 + i * 4); }
 fs.writeFileSync(path.join(VIDEO, 'music.wav'), buf);
-console.log(`music.wav: ${DUR.toFixed(2)} s, ${BPM} BPM in ${km[0]}${STORY ? ' (story band)' : ''}, ${statTimes.length} stat hit(s)`);
+console.log(`music.wav: ${DUR.toFixed(2)} s, ${BPM} BPM in ${km[0]}${STORY ? ` (its own song: ${SONG.lead} and ${SONG.reply}, ${SONG.groove})` : ''}, ${statTimes.length} stat hit(s)`);
 for (const line of score) console.log(line);

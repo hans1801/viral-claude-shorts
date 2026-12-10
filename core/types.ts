@@ -26,7 +26,7 @@ export interface Scene {
   t1: number;
 }
 export interface Plan { style: string; fps: number; format: string; notes?: string; duration: number; scenes: Scene[];
-  music?: { bpm?: number; key?: string; band?: 'synth' | 'story' } }   // the soundtrack's tempo, key (default 96 BPM in D) and instruments
+  music?: { bpm?: number; key?: string; band?: 'synth' | 'story'; seed?: string } }   // the soundtrack's tempo, key (default 96 BPM in D) and instruments; seed: another song of the story band
 
 // script.json (only when the voice is generated with voice.ts)
 export interface ScriptLine { id?: string; text: string; pause?: number; seed?: number }

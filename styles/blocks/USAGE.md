@@ -81,6 +81,37 @@ character('postman', skin='#e8ad84', hair=('flat', '#4a3328'), top=('jacket', '#
 - **top:** `hoodie stripes overall suit apron dress vest jacket tee`
 - **extra:** `glasses mustache beard tophat beanie cap sash backpack`, or your own with `@extra('name')`
 
+**A creature** (a monster, a giant, an animal on two legs) is a character whose `@extra` takes the block body away and builds another one on the same joints, so it walks, points and holds things like everybody:
+```python
+import bpy
+
+character('creature', skin='#343a52', hair=('none', '#343a52'), top=('tee', '#343a52', '#343a52'), legs='#343a52', shoes='#343a52',
+          extra=['creature'], height=2.5)
+
+@extra('creature')
+def creature(b, head, torso):
+    for o in list(b.root.children_recursive):
+        if o.type == 'MESH':
+            bpy.data.objects.remove(o)
+    fur, eye, ink = mat('#343a52', noise=0.2), mat('#ffd84a', glow=1.6), mat('#14111a')
+    box((0.7, 0.45, 0.8), fur, torso, (0, 0, 0.4), r=0.15)
+    box((0.9, 0.65, 0.7), fur, head, (0, 0, 0.35), r=0.22, name='head')
+    for k in 'lr':
+        b.J['sh_' + k].location.x *= 0.72                                      # the body is narrower: the shoulders come in
+        box((0.16, 0.16, 0.8), fur, b.J['sh_' + k], (0, 0, -0.35), r=0.06)     # arms hang from the shoulders
+        box((0.2, 0.24, 0.75), fur, b.J['hip_' + k], (0, 0, -0.37), r=0.07)    # legs, from the hips
+    lights = [flat(oval(0.24, 0.24), eye, head, (x, -0.335, 0.45)) for x in (-0.2, 0.2)]
+    jaw = flat(oval(0.4, 0.14), ink, head, (0, -0.335, 0.17))
+
+    def face(eyes, mouth, pupil=1.0, brow=None, look=(0, 0), blink=False, open_=None, k=1.0):
+        kind = mouth in ('grin', 'smile', 'o')                                # happy, surprised… or not (the names are FACES in engine/cast.py)
+        for e in lights:
+            e.scale = (1, 1, 0.1 if blink else 1 if kind else 0.45)
+        jaw.scale = (1, 1, 1 if kind else 0.3)
+    b.face = face
+```
+For one that scares and turns out to be kind: long arms, claws, thin eyes and many teeth at first; big pupils, pink cheeks and ears down after. Keep the kind face for the moment of the twist.
+
 ### Places and things
 - **Places:** `street` and `room`, with `time='day'`, `'sunset'` or `'night'`. In the street, people walk between y -1 and 1.
 - **Things:** `w.prop(name, at, yaw, scale)`: `tree bush streetlamp fence bench cloud bread table sofa floorlamp !`
@@ -112,7 +143,10 @@ def park(w, time='day'):
 They come from the voice, word by word, small and under the face: never write them by hand. The scene's `highlight` word is yellow. A video without a voice has no captions.
 
 ### Music
-It's made from each scene's `mood`, like in the other styles, but with a small band (bass, muted strings, marimba and bassoon): a sneaky tune that turns into tiptoes in `tense` and `dark`, and bright in `wonder` and `triumphant`. Louder or softer: `--music -10` in the render (the default here is -6). Another sound: `"music": { "band": "synth" }` in `scenes.json`, or the user's own file as `videos/<topic>/own-music.mp3`.
+**Each video gets its own song.** `core/tune.ts` composes it from the video's name and its words: key, tempo, chords, tune, bass and instruments. It follows each scene's `mood`: sneaky most of the time, on tiptoes in the darkest moments and bright in the happy ones. It stays the same from draft to draft.
+- **Another song:** `"music": { "seed": "2" }` in `scenes.json` (any other text gives another one). Do it when the user doesn't like the first.
+- **Louder or softer:** `--music -10` in the render (the default here is -6).
+- **The user's own:** `videos/<topic>/own-music.mp3`. Never download a known song to use it, unless the user asks and its license allows it.
 
 ## What makes it work
 - **A cut every 1 to 2 seconds**, on the word that brings something new, or a `glide` while it's the same place.
