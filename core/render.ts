@@ -15,7 +15,7 @@ const noMusic = argv.includes('--no-music');
 const mi = argv.indexOf('--music');
 if (!argv[0] || argv[0].startsWith('--')) { console.error('usage: node core/render.ts videos/<topic>'); process.exit(2); }
 const { v, E, A } = await load(argv[0]);
-const musicDb = mi >= 0 ? argv[mi + 1] : E.style === 'blocks' ? '-4' : '-16';   // in the stories of blocks the tune is heard between the words
+const musicDb = mi >= 0 ? argv[mi + 1] : E.style === 'blocks' ? '-6' : '-16';   // in the stories of blocks the tune is heard between the words
 const draft = argv.includes('--draft');
 if (draft && !A.draft) { console.error(`the style "${E.style}" has no drafts: watch it with node core/preview.ts ${argv[0]}`); process.exit(2); }
 if (A.draft && !draft && !argv.includes('--approved')) { console.error(`the style "${E.style}" is reviewed in drafts first: node core/render.ts ${argv[0]} --draft\nWhen the user approves the draft, run this again with --approved.`); process.exit(2); }
