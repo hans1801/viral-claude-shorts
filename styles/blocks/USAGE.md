@@ -10,6 +10,8 @@
 
 The characters are original. Don't copy characters, clothes, faces or logos from existing games or brands.
 
+**No script yet?** [SCRIPT.md](SCRIPT.md) has the formula of these stories and how to write one with the user.
+
 ## Steps for a video
 Transcribe, analyze, world, scenes and storyboard are the same as in the other styles, with these changes:
 - `scenes.json` says `"style": "blocks"` and `"fps": 24`

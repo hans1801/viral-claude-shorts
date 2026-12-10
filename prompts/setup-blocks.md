@@ -34,6 +34,8 @@ I want to set up the blocks (Blender) style of the project https://github.com/ha
      - open `videos/blocks-demo/storyboard.png`: that's the storyboard, one picture per scene, that I get with each video so I can ask for changes by panel number;
      - the folder that matters is `videos/`: each video lives in its own folder (`videos/<topic>/`), my audio goes in and `final.mp4` comes out. I don't need to touch anything else;
      - Claude makes the storyboard and a draft in low quality, with the audio, and opens it. Each scene has its number in the corner: I ask for changes by number ("in 3, make him jump higher") and I get new drafts, fast. When I say it's approved, Claude makes `final.mp4` in full quality and without numbers.
-   - **Next step:** have the script's audio ready (recorded or generated), open a NEW chat in Claude Code in the project folder, drag the audio in and say what I want, mentioning the style (for example "anima este audio con bloques en Blender, la idea es…"); the project already tells Claude the whole process.
+   - **Next step:** open a NEW chat in Claude Code in the project folder; the project already tells Claude the whole process. Give me the two ways to start, each message in its own block:
+     - I don't have a script: "Quiero una animación tipo Roblox, dame ideas para el guion". Claude proposes stories with the formula of the viral ones and writes the one I choose, ready for ElevenLabs;
+     - I already have the audio (recorded or generated): I drag it in and write "Genera una animación tipo Roblox en base a este audio".
    - **If something breaks later:** open a chat in the project folder and say what I see, or paste this same setup prompt again: it only installs what's missing.
 ```
