@@ -1,0 +1,5 @@
+{
+  // The Node side of this style (same rules as the root tsconfig.json). The other side is Python, run by Blender.
+  "extends": "../../tsconfig.json",
+  "include": ["adapter.ts"]
+}

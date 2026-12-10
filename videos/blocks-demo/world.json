@@ -1,0 +1,30 @@
+{
+ "style": "blocks",
+ "fps": 24,
+ "shots": [
+  {
+   "id": "test-cast",
+   "title": "The people",
+   "duration": 4,
+   "snap": [
+    0.25,
+    0.75,
+    1.25,
+    1.75,
+    2.25,
+    2.75,
+    3.25,
+    3.75
+   ]
+  },
+  {
+   "id": "test-rain",
+   "title": "Bread from the sky",
+   "duration": 3,
+   "snap": [
+    0.6,
+    2.4
+   ]
+  }
+ ]
+}

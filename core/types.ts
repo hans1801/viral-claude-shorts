@@ -26,7 +26,7 @@ export interface Scene {
   t1: number;
 }
 export interface Plan { style: string; fps: number; format: string; notes?: string; duration: number; scenes: Scene[];
-  music?: { bpm?: number; key?: string } }   // the soundtrack's tempo and key (default 96 BPM in D)
+  music?: { bpm?: number; key?: string; band?: 'synth' | 'story'; seed?: string } }   // the soundtrack's tempo, key (default 96 BPM in D) and instruments; seed: another song of the story band
 
 // script.json (only when the voice is generated with voice.ts)
 export interface ScriptLine { id?: string; text: string; pause?: number; seed?: number }
@@ -39,6 +39,7 @@ export interface Adapter {
   build(video: string): string;                                            // writes the style's project for this video
   frames(video: string, times: number[], dir: string): Promise<string[]>;  // one PNG per time (storyboard)
   video(video: string): string | Promise<string>;                          // the silent MP4
+  draft?(video: string): string | Promise<string>;                         // the silent MP4 in low quality: a style that has it is reviewed in drafts before the final
   texts?(video: string): boolean | null | Promise<boolean | null>;         // text check: true, false or null (not measured)
   preview?(video: string): Preview | Promise<Preview>;                     // live preview: reuse or start
   stopPreview?(): void;

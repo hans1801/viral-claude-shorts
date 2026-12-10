@@ -33,13 +33,19 @@ videos/cartoon-demo/storyboard.md
 videos/cartoon-demo/world.md
 videos/cartoon-demo/world.png
 videos/cartoon-demo/*.mp4
+videos/blocks-demo/storyboard.md
+videos/blocks-demo/world.md
+videos/blocks-demo/world.png
 # the setup's test animation: everyone makes their own
 videos/hello/
 videos/hello-3d/
 videos/hello-cartoon/
+videos/hello-blocks/
 **/.hyperframes/
 **/renders/
 **/frames/
 # final videos go in GitHub releases, not in the repo
 videos/*/final.mp4
+videos/*/draft.mp4
+videos/*/drafts/
 .DS_Store
