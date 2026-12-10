@@ -12,7 +12,7 @@ from kit import clamp, empty, mat, mix, pop, smooth, text
 SCENES = {}
 W, H = 1080, 1920
 SAFE = dict(left=80, right=1000, top=160, bottom=1600)      # the same zone as core/style.ts
-CAPTION_Y = {'close': 1440, 'xclose': 1440}                  # captions: small, at 1230 (the belly or the legs) and lower in close shots, under the chin
+CAPTION_Y = {'close': 1510, 'xclose': 1510}                  # captions: small, at 1370 (the legs) and lower in close shots, under the chin
 SENSOR = 24.0
 # size: (lens, how much of the person is seen from the top, where the top and the bottom of that land in the frame, how high the camera looks from)
 SIZES = {'wide': (22, 1.0, 640, 1260, 20), 'full': (26, 1.0, 540, 1480, 12), 'medium': (30, 0.8, 500, 1640, 8), 'close': (38, 0.5, 440, 1680, 4), 'xclose': (50, 0.36, 400, 1500, 2)}
@@ -248,7 +248,7 @@ class World:
             self.caps.append((max(0, g['t0'] - 0.03), min(nxt - 0.03, g['t1'] + 0.35), rig, min(128, 860 / width)))
 
     def _captions(self, t, s):
-        d, lens, y = 0.1, self.cam_o.data.lens, CAPTION_Y.get(s['size'], 1230)
+        d, lens, y = 0.1, self.cam_o.data.lens, CAPTION_Y.get(s['size'], 1370)
         px = d * SENSOR / lens / H
         for t0, t1, rig, size in self.caps:
             on = t0 <= t < t1
@@ -302,7 +302,7 @@ class World:
                 out.append('%s: the head is out of the safe zone (x %d, y %d)' % (name, x, y))
             if person and self.caps:
                 up = world_to_camera_view(sc, self.cam_o, a.b.J['head'].matrix_world @ Vector((0, 0, 0.0)))
-                line = CAPTION_Y.get(s['size'], 1230)
+                line = CAPTION_Y.get(s['size'], 1370)
                 if y < line + 40 and (1 - up.y) * H > line - 40:
                     out.append('%s: the caption covers the face' % name)
             d = head - eye
