@@ -1,6 +1,6 @@
-# Blocks (Blender): usage
+# Roblox-style (Blender): usage
 
-![example storyboard](../../videos/blocks-demo/storyboard.png)
+![example storyboard](../../videos/roblox-demo/storyboard.png)
 
 **Block people in a colorful 3D town.** Toy people made of six straight blocks, with painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a wide camera that shows the whole body and the town, and one small word at a time in the middle. Everything is built with code in Blender, so each video can add its own characters, things and places.
 
@@ -8,15 +8,15 @@
 
 **Not for:** diagrams, numbers or lots of text (use Flat 2D), machines in detail (use 3D).
 
-The characters are original. Don't copy characters, clothes, faces or logos from existing games or brands.
+The characters are original, and the style isn't affiliated with Roblox. Don't copy characters, clothes, faces or logos from existing games or brands.
 
 **No script yet?** [SCRIPT.md](SCRIPT.md) has the formula of these stories and how to write one with the user.
 
 ## Steps for a video
 Transcribe, analyze, world, scenes and storyboard are the same as in the other styles, with these changes:
-- `scenes.json` says `"style": "blocks"` and `"fps": 24`
-- the world goes in `videos/<topic>/world_blocks.py`
-- the scenes go in `videos/<topic>/visuals_blocks.py`
+- `scenes.json` says `"style": "roblox-style"` and `"fps": 24`
+- the world goes in `videos/<topic>/world_roblox.py`
+- the scenes go in `videos/<topic>/visuals_roblox.py`
 
 **What's different: this style is reviewed in drafts.** The final is slow, so it's made once, at the end:
 ```bash
@@ -39,9 +39,9 @@ node core/render.ts videos/<topic> --approved
 Each scene is rendered on its own and kept. After a change, only the scenes it touches are rendered again: the scene's function, its words, or the pieces of the world it uses. Changing `engine/` renders everything again. Drafts and finals are kept apart, in `videos/<topic>/render/`.
 
 ## How it's written
-`world_blocks.py` has the characters, things and places; `visuals_blocks.py` has one function per scene. The full example, with no voice, is `videos/blocks-demo/`.
+`world_roblox.py` has the characters, things and places; `visuals_roblox.py` has one function per scene. The full example, with no voice, is `videos/roblox-demo/`.
 ```python
-from blocks import *
+from roblox_style import *
 
 @scene('jump')                                  # the id in scenes.json
 def jump(w):
@@ -118,7 +118,7 @@ For one that scares and turns out to be kind: long arms, claws, thin eyes and ma
 - **Places:** `street` and `room`, with `time='day'`, `'sunset'` or `'night'`. In the street, people walk between y -1 and 1.
 - **Things:** `w.prop(name, at, yaw, scale)`: `tree bush streetlamp fence bench cloud bread table sofa floorlamp !`
 - **Effects:** `w.puff(at, t)` (dust), `w.show(thing, t0, t1)` (pops in and out), `w.shake(t, amount)`.
-- **Your own** go in `world_blocks.py`, with the pieces of `engine/kit.py` (`box`, `ball`, `tube`, `flat`, `text`, `mat`). Fronts look to -y:
+- **Your own** go in `world_roblox.py`, with the pieces of `engine/kit.py` (`box`, `ball`, `tube`, `flat`, `text`, `mat`). Fronts look to -y:
 ```python
 @prop('mailbox')
 def mailbox(g, color='#d9483b', **o):

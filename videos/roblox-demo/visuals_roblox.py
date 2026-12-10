@@ -1,5 +1,5 @@
 """One function per scene of scenes.json: it places the people, gives them orders and aims the camera."""
-from blocks import *
+from roblox_style import *
 
 
 @scene('jump')

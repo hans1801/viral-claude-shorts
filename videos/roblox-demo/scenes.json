@@ -1,9 +1,9 @@
 {
- "style": "blocks",
+ "style": "roblox-style",
  "fps": 24,
  "duration": 7,
  "format": "9:16",
- "notes": "Example of the blocks (Blender) style: cheerful, no voice. Nico jumps in the street and it rains bread; then he shares it at home.",
+ "notes": "Example of the Roblox-style (Blender) look: cheerful, no voice. Nico jumps in the street and it rains bread; then he shares it at home.",
  "scenes": [
   {
    "id": "jump",

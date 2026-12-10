@@ -1,4 +1,4 @@
-# Blocks: writing the script
+# Roblox-style: writing the script
 
 How to write the stories this style is made for: the viral "En este pueblo…" format ("In this town…"). Use it when the user has no script or no audio yet, or asks for ideas. If they bring their own script, keep it: offer improvements only if they ask.
 

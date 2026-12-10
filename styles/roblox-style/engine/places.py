@@ -1,5 +1,5 @@
 """Places and props. A place is a function that builds a set; a prop is a function that builds a thing inside an empty.
-Both are open: each video adds its own in world_blocks.py with @place('name') and @prop('name')."""
+Both are open: each video adds its own in world_roblox.py with @place('name') and @prop('name')."""
 import math
 
 import bpy

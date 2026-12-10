@@ -1,5 +1,5 @@
 """The world of the example: one character changed, one effect and the test shots."""
-from blocks import *
+from roblox_style import *
 
 character('rosa', extra=['glasses'])           # a character that ships with the style, with one thing changed
 
