@@ -8,7 +8,7 @@ Open Claude Code in the `viral-claude-shorts` folder, copy the block below and, 
 Make an animated video with this repo's pipeline.
 
 - ✏️ **Audio:** `<path to your audio: wav, mp3 or m4a; you can drag the file in here>`. Pick a short topic name (lowercase, no spaces or accents), create `videos/<topic>/` and copy the audio there as `audio.<extension>`. If instead of audio there's a `videos/<topic>/script.json`, generate it with `node core/voice.ts videos/<topic>`: it comes out in ONE take so the intonation flows. If you write the script yourself, join the ideas with connectors ("verás", "pero", "así que", "por eso", "o sea"); without them it sounds choppy.
-- ✏️ **Style:** `flat2d`, `3d` or `2.5d_cartoon` (2.5D: flat drawn characters in a painted 3D world)
+- ✏️ **Style:** `flat2d`, `3d`, `2.5d_cartoon` (2.5D: flat drawn characters in a painted 3D world) or `blocks` (block characters in a 3D town, with Blender)
 - ✏️ **Assets (optional):** `<paths to logos or screenshots>`; copy them to `videos/<topic>/assets/`
 - ✏️ **What I want to get across:** `<the idea in one sentence>`
 - ✏️ **Notes (optional):** `<colors, tone, specific scenes, things to avoid>`
@@ -17,7 +17,7 @@ Make it in ONE go, without stopping to ask me: the world test and the storyboard
 
 The order matters: first you design and test the video's **world** (everything it needs, built once), and only then you cut the audio into scenes that use it. That way every scene draws from the same tested pieces and the video looks like one piece.
 
-1. **Read** `styles/<style>/USAGE.md` and look at that style's example videos to copy how they work (`flat2d`: `videos/blue-sky/`; `3d`: `videos/aviones/` and `videos/detail-demo/`, the second one for mixing simple and textured objects in one shared set; `2.5d_cartoon`: `videos/cartoon-demo/`).
+1. **Read** `styles/<style>/USAGE.md` and look at that style's example videos to copy how they work (`flat2d`: `videos/blue-sky/`; `3d`: `videos/aviones/` and `videos/detail-demo/`, the second one for mixing simple and textured objects in one shared set; `2.5d_cartoon`: `videos/cartoon-demo/`; `blocks`: `videos/blocks-demo/`). In `blocks`, the world is `world_blocks.py`, the scenes are `visuals_blocks.py` (with `@scene` instead of `defineVisuals`, also for the test shots), the captions replace the titles, and steps 8 and 9 change (below).
 2. **Transcribe and analyze:**
    - `.venv/bin/python core/transcribe.py videos/<topic>` (it assumes Spanish; for another language add `--language <code>`)
    - `node core/analyze.ts videos/<topic>`
@@ -52,4 +52,6 @@ The order matters: first you design and test the video's **world** (everything i
 7. **Storyboard:** `node core/storyboard.ts videos/<topic>`. Look at `storyboard.png` yourself, fix whatever looks wrong (cuts, objects out of frame or in the red zones, unreadable text, anything that doesn't match `plan.md`) and build it again until every panel is right. Don't wait for me: go on.
 8. **Render:** `node core/render.ts videos/<topic>`. It synthesizes the soundtrack from the scenes (`core/music.ts`) and prints the score scene by scene: check it matches the curve you designed (moods, transitions, effects) and fix `scenes.json` if not. If `report.md` has any FAIL, fix it and render again. Then run `node core/preview.ts videos/<topic>`: if the preview is already open (from the setup or another chat) it reloads with this video, and if not it opens it.
 9. **Delivery**, in plain words: the path to `final.mp4`, the link the preview printed (to watch it with the audio), the storyboard (`storyboard.png`, numbered panels), the idea you understood in one line, the emotional curve of the music in one line, the report's numbers, what you fixed and what you couldn't verify (for example, you can't listen to the result). End by telling me I can ask for changes by panel number.
+
+**Only in `blocks`, steps 8 and 9:** render with `--draft`, look at frames of every shot and fix them in new drafts. Deliver `draft.mp4`, the preview link and the storyboard, and wait: I ask for changes by scene number and you make them in drafts. Render the final with `--approved` only when I say the draft is approved.
 ```

@@ -1,0 +1,45 @@
+{
+ "style": "blocks",
+ "fps": 24,
+ "duration": 7,
+ "format": "9:16",
+ "notes": "Example of the blocks (Blender) style: cheerful, no voice. Nico jumps in the street and it rains bread; then he shares it at home.",
+ "scenes": [
+  {
+   "id": "jump",
+   "type": "object",
+   "title": "¡Llueve pan!",
+   "highlight": "pan",
+   "visual": "street: Nico walks in, jumps and loaves fall from the sky; the neighbours celebrate",
+   "keys": [
+    {
+     "id": "jump",
+     "t": 1.3
+    },
+    {
+     "id": "rain",
+     "t": 2.1
+    }
+   ],
+   "transition": "cut",
+   "t0": 0,
+   "t1": 4.2
+  },
+  {
+   "id": "home",
+   "type": "closing",
+   "title": "Pan para todos",
+   "highlight": "todos",
+   "visual": "living room: Nico holds a loaf and Lola cheers",
+   "keys": [
+    {
+     "id": "cheer",
+     "t": 5.2
+    }
+   ],
+   "transition": "cut",
+   "t0": 4.2,
+   "t1": 7
+  }
+ ]
+}

@@ -10,7 +10,7 @@ const argv = process.argv.slice(2);
 if (!argv[0] || argv[0].startsWith('--')) { console.error('usage: node core/preview.ts videos/<topic> [--stop]'); process.exit(2); }
 const { v, E, A } = await load(argv[0]);
 if (!A.preview || !A.stopPreview) { console.error(`the style "${E.style}" has no live preview`); process.exit(1); }
-if (argv.includes('--stop')) { A.stopPreview(); console.log('preview closed'); process.exit(0); }
+if (argv.includes('--stop')) { await A.stopPreview(); console.log('preview closed'); process.exit(0); }
 const p = await A.preview(v);
 console.log(`preview ${p.started ? 'opened' : 'already open, reloaded with this video'}: ${p.url}`);
 if (p.note) console.log('note: ' + p.note);
