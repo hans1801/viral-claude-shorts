@@ -111,6 +111,9 @@ def park(w, time='day'):
 ### Captions
 They come from the voice, word by word, small and under the face: never write them by hand. The scene's `highlight` word is yellow. A video without a voice has no captions.
 
+### Music
+It's made from each scene's `mood`, like in the other styles, but with plucked strings: a sneaky tune that turns into tiptoes in `tense` and `dark`, and bright in `wonder` and `triumphant`. Louder or softer: `--music -8` in the render (the default here is -4). Another sound: `"music": { "band": "synth" }` in `scenes.json`, or the user's own file as `videos/<topic>/own-music.mp3`.
+
 ## What makes it work
 - **A cut every 1 to 2 seconds**, on the word that brings something new, or a `glide` while it's the same place.
 - **The whole body and the place, most of the time.** `wide` when a place or a crowd appears, `full` and `medium` for the story, and `close` or `xclose` only for a fright or the punchline, never two in a row.

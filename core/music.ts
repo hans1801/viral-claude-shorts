@@ -11,6 +11,7 @@
 //     similar -> a soft swish;
 //   - a short silence of the rhythm before every stat, then a hit (the number is the strong moment);
 //   - each key's sfx sounds exactly at its word, and each scene's ambience plays under it.
+//   - "band": "pizzicato" (the default in blocks) plays the moods with plucked strings, a sneaky tune for stories; "synth" is the rest's.
 // If you bring your own music, save it as videos/<topic>/own-music.wav and this step is skipped.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +26,8 @@ if (!DIR) { console.error('usage: node core/music.ts videos/<topic> [--bpm 96] [
 const VIDEO = path.resolve(DIR);
 const E: Plan = JSON.parse(fs.readFileSync(path.join(VIDEO, 'scenes.json'), 'utf8'));
 if (E.duration == null || E.scenes.some((s) => s.t0 == null)) { console.error('scenes.json has no timings: run node core/scenes.ts first'); process.exit(1); }
-const BPM = Number(bpmArg ?? E.music?.bpm ?? 96);
+const PIZZ = (E.music?.band ?? (E.style === 'blocks' ? 'pizzicato' : 'synth')) === 'pizzicato';
+const BPM = Number(bpmArg ?? E.music?.bpm ?? (PIZZ ? 112 : 96));
 const km = /^([A-G])(#|s|b)?$/.exec(keyArg ?? E.music?.key ?? 'D');
 if (!km) { console.error('the key must be a note: C, D, Eb, F#…'); process.exit(1); }
 const ROOT = 48 + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[km[1] as 'C'] + (km[2] === '#' || km[2] === 's' ? 1 : km[2] === 'b' ? -1 : 0);   // C3 = 48
@@ -40,9 +42,10 @@ const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const osc = (w: Wave, ph: number) => w === 'sine' ? Math.sin(ph) : w === 'tri' ? 2 / Math.PI * Math.asin(Math.sin(ph)) : w === 'square' ? (Math.sin(ph) >= 0 ? 0.7 : -0.7) : 2 * ((ph / TAU) % 1) - 1;
 // a sound from t0 for dur seconds: fn(u = seconds since t0, t = video seconds) -> sample; gate(t) fades it (scene crossfades)
+let level = 1;   // with the pizzicato, the ambience and the effects stay behind the tune
 function add(t0: number, dur: number, fn: (u: number, t: number) => number, vol: number, pan = 0, gate?: (t: number) => number) {
   const a = Math.max(0, Math.floor(t0 * SR)), b = Math.min(N, Math.floor((t0 + dur) * SR));
-  const gl = vol * Math.cos((pan + 1) * Math.PI / 4), gr = vol * Math.sin((pan + 1) * Math.PI / 4);
+  const gl = level * vol * Math.cos((pan + 1) * Math.PI / 4), gr = level * vol * Math.sin((pan + 1) * Math.PI / 4);
   for (let i = a; i < b; i++) { const t = i / SR, v = fn(t - t0, t) * (gate ? gate(t) : 1); L[i] += v * gl; R[i] += v * gr; }
 }
 
@@ -69,6 +72,45 @@ const swish = (t: number, v: number, len = 0.4) => { let y = 0; add(t - len * 0.
 const riser = (tEnd: number, len = 1.2, v = 0.35) => { let y = 0; add(tEnd - len, len, (u) => { const k = u / len; y += (0.02 + 0.3 * k * k) * (noise() - y); return (y * 0.8 + 0.25 * Math.sin(TAU * (300 * u + 600 * u * u / len))) * k * k; }, v); };
 const impact = (t: number, v = 0.9) => { kick(t, v); let y = 0; add(t, 0.8, (u) => { y += 0.08 * (noise() - y); return y * Math.exp(-u * 5) * 2.5; }, v * 0.4); add(t, 1.4, (u) => Math.sin(TAU * (35 * u + (55 / 4) * (1 - Math.exp(-u * 4)))) * Math.exp(-u * 2.2), v * 0.6); };
 const drop = (t: number, v = 0.3) => { let y = 0; add(t, 0.9, (u) => { y += (0.3 * Math.exp(-u * 4)) * (noise() - y); return y * Math.exp(-u * 3) + 0.3 * Math.sin(TAU * (500 * u - 200 * u * u)) * Math.exp(-u * 4); }, v); };
+
+// a plucked string (Karplus-Strong): a burst of noise that goes around a loop as long as the note and gets softer
+const pluck = (t: number, midi: number, v: number, pan: number, g?: (t: number) => number, ring = 0.35) => {
+  const len = SR / hz(midi) - 0.5, n = Math.floor(len), fr = len - n, d = new Float32Array(n + 1), keep = 0.001 ** (1 / (hz(midi) * ring * 3));
+  let y = 0, i = 0, last = 0;
+  for (let k = 0; k <= n; k++) { y += 0.2 * (noise() - y); d[k] = y; }
+  add(t, ring * 2.2, (u) => {
+    const a = d[i], b = d[(i + 1) % (n + 1)], x = a * fr + b * (1 - fr);
+    d[i] = keep * 0.5 * (x + last); last = x; i = (i + 1) % (n + 1);
+    return x * Math.exp(-u / ring) * Math.min(1, u / 0.002) * 4;
+  }, v, pan, g);
+};
+const wood = (t: number, midi: number, v: number, pan: number, g?: (t: number) => number) =>   // a marimba that doubles the tune
+  add(t, 0.5, (u) => (Math.sin(TAU * hz(midi) * u) + 0.3 * Math.sin(TAU * hz(midi) * 3.9 * u) * Math.exp(-u * 30)) * Math.exp(-u * 9) * Math.min(1, u / 0.002), v, pan, g);
+// the tune, 4 bars of eighths: steps of the scale above each bar's chord (null = silence)
+const o = null;
+const TUNES: Record<'sneaky' | 'bright' | 'tiptoe', (number | null)[][]> = {
+  sneaky: [[0, o, 2, o, 4, 3, 2, o], [1, o, 0, o, o, 2, o, o], [4, o, 4, 5, 4, o, 2, o], [1, 2, 0, o, o, o, -3, -1]],
+  bright: [[0, 2, 4, o, 7, o, 4, o], [5, o, 4, 2, 4, o, o, o], [0, 2, 4, o, 7, 8, 7, o], [4, o, 2, o, 0, o, o, o]],
+  tiptoe: [[0, o, o, o, 1, o, o, o], [0, o, o, o, o, o, o, o], [0, o, 1, o, 2, o, o, o], [1, o, o, o, o, o, o, o]],
+};
+const tuneOf = (m: Mood) => m.scale === 'phrygian' ? 'tiptoe' : m.scale === 'lydian' || m.energy > 0.85 ? 'bright' : 'sneaky';
+function pizzicato(m: Mood, bar: number, plays: (t: number) => boolean, g: (t: number) => number) {
+  const kind = tuneOf(m), sc = SCALES[kind === 'bright' ? 'major' : kind === 'tiptoe' ? 'minor' : 'dorian'], b4 = ((bar % 4) + 4) % 4;
+  const root = (kind === 'bright' ? [0, 3, 4, 0] : kind === 'tiptoe' ? [0, 0, 5, 4] : [0, 0, 3, 4])[b4], tb = bar * BAR;
+  const note = (d: number) => ROOT + sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
+  const play = (t: number, f: () => void) => { if (plays(t) && !quiet(t)) f(); };
+  for (let b = 0; b < 4; b++) {                                   // low string on 1 and 3, chord on 2 and 4
+    const t = tb + b * BEAT;
+    if (b % 2 === 0) play(t, () => pluck(t, note(root + (b ? 4 : 0) - (b ? 7 : 0)) , 0.34, -0.1, g, 0.4));
+    else if (kind !== 'tiptoe') play(t, () => [2, 4, 7].forEach((d, j) => pluck(t + j * 0.008, note(root + d), 0.13, 0.35 - 0.2 * j, g, 0.16)));
+    if (kind !== 'tiptoe') play(t + BEAT / 2, () => hat(t + BEAT / 2, 0.18, 0.3));
+  }
+  TUNES[kind][b4].forEach((d, i) => {
+    if (d === null) return;
+    const t = tb + (Math.floor(i / 2) + (i % 2 ? 0.6 : 0)) * BEAT;   // a light swing: it tiptoes
+    play(t, () => { pluck(t, note(root + d) + 12, 0.32, 0.12, g, 0.3); wood(t, note(root + d) + 12, kind === 'bright' ? 0.13 : 0.09, -0.15, g); });
+  });
+}
 
 // ---- sound effects on keys (the names are documented in core/score.ts)
 const SOUNDS: Record<string, (t: number) => void> = {
@@ -103,6 +145,7 @@ for (const { s, k, name, m } of S) {
   const g = gateOf(k), a = k ? s.t0 - F : 0, b = k < S.length - 1 ? s.t1 + F : DUR;
   const inScene = (t: number) => t >= s.t0 - 0.001 && t < s.t1;
   for (let bar = Math.floor(a / BAR); bar * BAR < b; bar++) {
+    if (PIZZ) { pizzicato(m, bar, inScene, g); continue; }
     const tb = bar * BAR, notes = chord(m, bar);
     // pad: the chord held through the bar, filtered by the mood's brightness
     notes.forEach((n, j) => {
@@ -127,8 +170,10 @@ for (const { s, k, name, m } of S) {
     if (m.bells > 0 && inScene(tb)) bell(tb, ROOT + 24 + notes[notes.length - 1], m.bells, 0.2);
   }
   // drone: a low root under the whole scene, breathing slowly
-  if (m.drone > 0) { let y = 0; const f = hz(ROOT - 24 + chord(m, 0)[0]); add(a, b - a, (u, t) => { y += 0.03 * (osc('saw', TAU * f * u) - y); return (Math.sin(TAU * f * u) * 0.6 + y * 1.5) * (0.75 + 0.25 * Math.sin(TAU * 0.25 * t)); }, m.drone, 0, g); }
+  if (m.drone > 0 && !PIZZ) { let y = 0; const f = hz(ROOT - 24 + chord(m, 0)[0]); add(a, b - a, (u, t) => { y += 0.03 * (osc('saw', TAU * f * u) - y); return (Math.sin(TAU * f * u) * 0.6 + y * 1.5) * (0.75 + 0.25 * Math.sin(TAU * 0.25 * t)); }, m.drone, 0, g); }
+  if (PIZZ) level = 0.25;
   for (const amb of s.ambience || []) AMB[amb]?.(s.t0, s.t1, g);
+  if (PIZZ) level = 0.4;
   // the transition INTO this scene follows the change of energy
   let into = '';
   if (k) {
@@ -138,6 +183,7 @@ for (const { s, k, name, m } of S) {
     else { swish(s.t0, 0.25); into = 'swish'; }
   }
   const sfx = (s.keys || []).filter((x) => x.sfx).map((x) => { SOUNDS[x.sfx!]?.(x.t); return `${x.sfx}@${x.t.toFixed(2)}`; });
+  level = 1;
   score.push(`  ${s.t0.toFixed(2).padStart(6)}–${s.t1.toFixed(2).padEnd(6)} ${s.id.padEnd(12)} ${name.padEnd(11)}${into ? ` in: ${into}` : ''}${s.ambience?.length ? `  amb: ${s.ambience.join('+')}` : ''}${sfx.length ? `  sfx: ${sfx.join(' ')}` : ''}`);
 }
 for (const t of statTimes) { impact(t, 0.8); SOUNDS.shimmer(t + 0.05); }
@@ -150,5 +196,5 @@ buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(SR, 24); b
 buf.write('data', 36); buf.writeUInt32LE(N * 4, 40);
 for (let i = 0; i < N; i++) { buf.writeInt16LE(Math.round(Math.tanh(L[i]) * 32000), 44 + i * 4); buf.writeInt16LE(Math.round(Math.tanh(R[i]) * 32000), 46 + i * 4); }
 fs.writeFileSync(path.join(VIDEO, 'music.wav'), buf);
-console.log(`music.wav: ${DUR.toFixed(2)} s, ${BPM} BPM in ${km[0]}, ${statTimes.length} stat hit(s)`);
+console.log(`music.wav: ${DUR.toFixed(2)} s, ${BPM} BPM in ${km[0]}${PIZZ ? ' (pizzicato)' : ''}, ${statTimes.length} stat hit(s)`);
 for (const line of score) console.log(line);
