@@ -11,7 +11,7 @@
 //     similar -> a soft swish;
 //   - a short silence of the rhythm before every stat, then a hit (the number is the strong moment);
 //   - each key's sfx sounds exactly at its word, and each scene's ambience plays under it.
-//   - "band": "story" (the default in blocks) plays a song composed for this video (core/tune.ts), from its name and its words;
+//   - "band": "story" (the default in roblox-style) plays a song composed for this video (core/tune.ts), from its name and its words;
 //     "music": { "seed": "2" } composes another one. "synth" is the band of the rest.
 // If you bring your own music, save it as videos/<topic>/own-music.wav and this step is skipped.
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ if (!DIR) { console.error('usage: node core/music.ts videos/<topic> [--bpm 96] [
 const VIDEO = path.resolve(DIR);
 const E: Plan = JSON.parse(fs.readFileSync(path.join(VIDEO, 'scenes.json'), 'utf8'));
 if (E.duration == null || E.scenes.some((s) => s.t0 == null)) { console.error('scenes.json has no timings: run node core/scenes.ts first'); process.exit(1); }
-const STORY = (E.music?.band ?? (E.style === 'blocks' ? 'story' : 'synth')) === 'story';
+const STORY = (E.music?.band ?? (E.style === 'roblox-style' ? 'story' : 'synth')) === 'story';
 const wordsFile = path.join(VIDEO, 'words.json');
 const SONG = compose([path.basename(VIDEO), fs.existsSync(wordsFile) ? fs.readFileSync(wordsFile, 'utf8') : '', E.music?.seed ?? ''].join('|'));
 const BPM = Number(bpmArg ?? E.music?.bpm ?? (STORY ? SONG.bpm : 96));

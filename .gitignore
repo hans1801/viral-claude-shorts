@@ -33,14 +33,14 @@ videos/cartoon-demo/storyboard.md
 videos/cartoon-demo/world.md
 videos/cartoon-demo/world.png
 videos/cartoon-demo/*.mp4
-videos/blocks-demo/storyboard.md
-videos/blocks-demo/world.md
-videos/blocks-demo/world.png
+videos/roblox-demo/storyboard.md
+videos/roblox-demo/world.md
+videos/roblox-demo/world.png
 # the setup's test animation: everyone makes their own
 videos/hello/
 videos/hello-3d/
 videos/hello-cartoon/
-videos/hello-blocks/
+videos/hello-roblox/
 **/.hyperframes/
 **/renders/
 **/frames/

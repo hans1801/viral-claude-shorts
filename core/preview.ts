@@ -4,7 +4,7 @@
 //   If the server is already open (from the setup or an earlier chat) it reuses it: the page reloads by itself with this video.
 //   If not, it starts it in the background and opens the browser. It stays open after the chat ends and always shows
 //   the last video built (storyboard, render or this command). --stop closes it.
-//   Styles reviewed in drafts (blocks) have no server: it opens the draft, or the final if it's newer, in the computer's player.
+//   Styles reviewed in drafts (roblox-style) have no server: it opens the draft, or the final if it's newer, in the computer's player.
 //   Each draft shown is kept as drafts/draft-<n>.mp4, so a player that still has the last one open doesn't get in the way.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

@@ -9,7 +9,7 @@ const ROOT = path.resolve(import.meta.dirname, '..'), STYLES = path.join(ROOT, '
 const tsc = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
 if (!fs.existsSync(tsc)) { console.error('typecheck: TypeScript is not installed. Run `npm install` at the project root first.'); process.exit(1); }
 const has = (s: string, f: string) => fs.existsSync(path.join(STYLES, s, f));
-const installed = fs.readdirSync(STYLES).filter((s) => has(s, 'node_modules') || (has(s, 'adapter.ts') && !has(s, 'package.json')));   // blocks needs no packages
+const installed = fs.readdirSync(STYLES).filter((s) => has(s, 'node_modules') || (has(s, 'adapter.ts') && !has(s, 'package.json')));   // roblox-style needs no packages
 const configs = ['tsconfig.json', ...installed.flatMap((s) => [`styles/${s}/tsconfig.adapter.json`, ...(has(s, 'tsconfig.json') ? [`styles/${s}`] : [])])];
 let failed = false;
 for (const c of configs) {

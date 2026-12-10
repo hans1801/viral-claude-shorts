@@ -45,7 +45,7 @@ def main():
                 sys.path.insert(1, os.path.dirname(f))
                 exec(compile(open(f, encoding='utf8').read(), f, 'exec'), globals().setdefault('_video', {'__name__': 'video'}))
         if sc['id'] not in stage.SCENES:
-            raise SystemExit("ERROR there is no @scene('%s') in visuals_blocks.py" % sc['id'])
+            raise SystemExit("ERROR there is no @scene('%s') in visuals_roblox.py" % sc['id'])
         w = stage.World(sc, job['fps'])
         stage.SCENES[sc['id']](w)
         w.measure()

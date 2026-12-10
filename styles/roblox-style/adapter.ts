@@ -1,4 +1,4 @@
-// Blocks: block people in a 3D town, drawn by Blender in the background (its window never opens). Same interface as every other style:
+// Roblox-style: block people in a 3D town, drawn by Blender in the background (its window never opens). Same interface as every other style:
 //   build(video): checks the video's Python files    frames(video, times, dir): one PNG per time (storyboard)
 //   video(video): the silent MP4 in 1080x1920        draft(video): the same in 540x960, to review before the final
 //   There is no live preview: the user watches the draft, with the number of each scene in the corner (core/preview.ts opens it)
@@ -29,7 +29,7 @@ function blender(): string {
   const found = [process.env.BLENDER, '/Applications/Blender.app/Contents/MacOS/Blender', path.join(os.homedir(), 'Applications/Blender.app/Contents/MacOS/Blender'), ...win, '/snap/bin/blender']
     .find((f) => f && fs.existsSync(f)) ?? 'blender';
   const v = /Blender (\d+)\.(\d+)/.exec(spawnSync(found, ['--version'], { encoding: 'utf8' }).stdout || '');
-  if (!v) throw new Error('Blender is not installed (or not found). Install it (styles/blocks/INSTALL.md) or set BLENDER to its full path.');
+  if (!v) throw new Error('Blender is not installed (or not found). Install it (styles/roblox-style/INSTALL.md) or set BLENDER to its full path.');
   if (+v[1] * 100 + +v[2] < 402) throw new Error(`Blender ${v[1]}.${v[2]} is too old: this style needs 4.2 or later`);
   return (blenderPath = found);
 }
@@ -64,7 +64,7 @@ interface Job { id: string; f0: number; n: number; t1: number; keys: { id: strin
 function plan(v: string) {
   const E: Plan = JSON.parse(fs.readFileSync(path.join(v, 'scenes.json'), 'utf8')), fps = E.fps || 24;
   const words: Words['words'] = fs.existsSync(path.join(v, 'words.json')) ? JSON.parse(read(path.join(v, 'words.json'))).words : [];
-  const files = ['world_blocks.py', 'visuals_blocks.py'].map((f) => path.join(v, f)).filter((f) => fs.existsSync(f));
+  const files = ['world_roblox.py', 'visuals_roblox.py'].map((f) => path.join(v, f)).filter((f) => fs.existsSync(f));
   const last = Math.round(E.duration * fps), all = files.flatMap((f) => pieces(read(f)));
   const engine = sha(fs.readdirSync(ENGINE).filter((f) => f.endsWith('.py')).sort().map((f) => read(path.join(ENGINE, f))).join('\n'));
   const jobs = E.scenes.map((s: Scene, i): Job => {
@@ -108,7 +108,7 @@ async function render(v: string, q: 'draft' | 'final'): Promise<string> {
   }
   const todo = clips.filter((c) => !fs.existsSync(c.out)), t0 = Date.now();
   console.log(`${q}: ${todo.length} of ${clips.length} scenes to render${todo.length ? ` (${todo.map((c) => c.j.id).join(', ')})` : ''}`);
-  // the longest scenes first, a few Blenders at a time (BLOCKS_JOBS changes how many)
+  // the longest scenes first, a few Blenders at a time (ROBLOX_JOBS changes how many)
   const queue = [...todo].sort((a, b) => b.j.n - a.j.n);
   const worker = async () => {
     for (let c = queue.shift(); c; c = queue.shift()) {
@@ -123,7 +123,7 @@ async function render(v: string, q: 'draft' | 'final'): Promise<string> {
     }
   };
   blender();
-  await Promise.all(Array.from({ length: Math.max(1, Number(process.env.BLOCKS_JOBS) || 3) }, worker));
+  await Promise.all(Array.from({ length: Math.max(1, Number(process.env.ROBLOX_JOBS) || 3) }, worker));
   const keep = new Set(clips.flatMap((c) => [c.out, c.out.replace(/\.mp4$/, '.json')]));
   for (const f of fs.readdirSync(dir)) if (/-[0-9a-f]{12}\.(mp4|json)$/.test(f) && !keep.has(path.join(dir, f))) fs.rmSync(path.join(dir, f));
   report(clips.flatMap((c) => JSON.parse(read(c.out.replace(/\.mp4$/, '.json')) || '[]')));
@@ -141,7 +141,7 @@ const adapter: Adapter = {
   engine: 'Blender (EEVEE)',
   build(v) {
     const p = plan(v);
-    if (!p.files.length) throw new Error('there is no world_blocks.py or visuals_blocks.py in ' + v);
+    if (!p.files.length) throw new Error('there is no world_roblox.py or visuals_roblox.py in ' + v);
     const missing = p.jobs.filter((j) => !p.all.some((x) => x.scene === j.id)).map((j) => j.id);
     if (missing.length) throw new Error(`these scenes have no @scene function: ${missing.join(', ')}`);
     return p.files[p.files.length - 1];
