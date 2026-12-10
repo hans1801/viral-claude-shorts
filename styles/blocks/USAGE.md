@@ -2,7 +2,7 @@
 
 ![example storyboard](../../videos/blocks-demo/storyboard.png)
 
-**Block people in a colorful 3D town.** Square heads with big drawn faces, real walks, jumps and frights, a close camera that cuts often, and one big word at a time on top. Everything is built with code in Blender, so each video can add its own characters, things and places.
+**Block people in a colorful 3D town.** Toy people made of six straight blocks, with painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a close camera that cuts often, and one big word at a time on top. Everything is built with code in Blender, so each video can add its own characters, things and places.
 
 **Good for:** stories told in first person ("in this town nobody can…"), jokes, mysteries, everyday situations with a twist.
 
@@ -70,16 +70,16 @@ def jump(w):
 | `jump(t, high, times)`, `fall(t, side)`, `sit(t, dur, high)` | whole body |
 | `wave point scare cheer shrug think facepalm` | `(t, dur)`; `point` also takes `yaw` and `up` |
 | `hold(thing, t, dur, hands)` | holds a prop in `'both'` hands, `'l'` or `'r'` |
-| `pose(t, dur, **joints)` | your own pose (the joints are `ZERO` in `engine/actor.py`) |
+| `pose(t, dur, **joints)` | your own pose (the joints are `ZERO` in `engine/actor.py`). Arms and legs are one piece: they don't bend |
 
 Your own character, or a change to one that exists:
 ```python
 character('postman', skin='#e8ad84', hair=('flat', '#4a3328'), top=('jacket', '#eaf2fb', '#2f6fc4'),
-          legs='#234a86', shoes='#2a211d', extra=['cap', 'mustache'], height=1.0, wide=1.0)
+          legs='#234a86', shoes='#2a211d', extra=['cap', 'mustache'], height=1.0)
 ```
-- **hair:** `curls spikes bob long bun puffs flat sides none`
+- **hair:** `messy spikes curls bob long bun puffs flat sides none`
 - **top:** `hoodie stripes overall suit apron dress vest jacket tee`
-- **extra:** `glasses mustache beard tophat beanie cap kerchief sash backpack`, or your own with `@extra('name')`
+- **extra:** `glasses mustache beard tophat beanie cap sash backpack`, or your own with `@extra('name')`
 
 ### Places and things
 - **Places:** `street` and `room`, with `time='day'`, `'sunset'` or `'night'`. In the street, people walk between y -1 and 1.
@@ -113,7 +113,7 @@ They come from the voice, word by word, above the heads: never write them by han
 ## What makes it work
 - **A cut every 1 to 2 seconds**, on the word that brings something new. Close shots for faces, `full` for actions.
 - **The story is understood without sound.** Each action starts on its word.
-- **Stage it on a line:** two people talking stand about 1.2 apart. With `az` between 20 and 45 you see faces and movement at once.
+- **Stage it on a line:** two people talking stand 1.7 apart or more (they are 1.5 wide from shoulder to shoulder). With `az` between 20 and 45 you see faces and movement at once.
 - **Night:** give the important things their own light (`lamp`), or something that glows.
 - **Read the `check` lines** of the storyboard and the draft: a face hidden behind something, somebody out of the safe zone or inside somebody else. Then look at the pictures yourself: the checks don't see everything.
 

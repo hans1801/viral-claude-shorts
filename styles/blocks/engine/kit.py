@@ -65,6 +65,68 @@ def mat(color, rough=0.62, glow=0.0, metal=0.0, noise=0.0, scale=6.0):
     return m
 
 
+def paint(bands, high):
+    """Painted cloth for a block this high: colors in bands from the bottom up, with soft folds and darker edges.
+    bands: [(where it starts, 0..1; color; 1 = cloth, 0 = smooth, like skin), ...]"""
+    key = ('paint', tuple(bands), high)
+    if key in _mats:
+        return _mats[key]
+    m = bpy.data.materials.new('paint')
+    if m.node_tree is None or not m.node_tree.nodes:
+        m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes.new, nt.links.new
+
+    def op(kind, a, b=None):
+        n = N('ShaderNodeMath')
+        n.operation = kind
+        for i, v in enumerate((a, b)):
+            if v is not None and not isinstance(v, (int, float)):
+                L(v, n.inputs[i])
+            elif v is not None:
+                n.inputs[i].default_value = v
+        return n.outputs[0]
+
+    def span(v, a, b, c, d):
+        n = N('ShaderNodeMapRange')
+        n.interpolation_type = 'SMOOTHSTEP'
+        L(v, n.inputs[0])
+        for i, x in enumerate((a, b, c, d)):
+            n.inputs[i + 1].default_value = x
+        return n.outputs[0]
+    tc, at, gen, ramp = N('ShaderNodeTexCoord'), N('ShaderNodeSeparateXYZ'), N('ShaderNodeSeparateXYZ'), N('ShaderNodeValToRGB')
+    L(tc.outputs['Object'], at.inputs[0])
+    L(tc.outputs['Generated'], gen.inputs[0])
+    L(op('ADD', op('DIVIDE', at.outputs[2], high), 0.5), ramp.inputs[0])
+    cr = ramp.color_ramp
+    cr.interpolation = 'CONSTANT'
+    cr.elements.remove(cr.elements[1])
+    for i, (pos, color, cloth) in enumerate(sorted(bands)):
+        e = cr.elements[0] if i == 0 else cr.elements.new(pos)
+        e.position, e.color = pos, (*rgb(color)[:3], cloth)
+    # folds: noise stretched across the block; edges: the middle one of the three distances to the sides
+    mp, tx = N('ShaderNodeMapping'), N('ShaderNodeTexNoise')
+    mp.inputs['Rotation'].default_value = (0, 0.5, 0)
+    mp.inputs['Scale'].default_value = (1.6, 1.6, 3.4)
+    tx.inputs['Scale'].default_value, tx.inputs['Detail'].default_value, tx.inputs['Distortion'].default_value = 1.6, 1, 0.3
+    L(tc.outputs['Object'], mp.inputs[0])
+    L(mp.outputs[0], tx.inputs['Vector'])
+    a, b, c = (op('SUBTRACT', 0.5, op('ABSOLUTE', op('SUBTRACT', gen.outputs[i], 0.5))) for i in range(3))
+    edge = op('MAXIMUM', op('MINIMUM', a, b), op('MINIMUM', op('MAXIMUM', a, b), c))
+    tone = op('MULTIPLY', span(tx.outputs[0], 0.3, 0.7, 0.87, 1.05), span(edge, 0.0, 0.1, 0.72, 1.0))
+    tone = op('ADD', op('MULTIPLY', op('SUBTRACT', tone, 1.0), ramp.outputs['Alpha']), 1.0)
+    sc, bs, out = N('ShaderNodeVectorMath'), N('ShaderNodeBsdfPrincipled'), N('ShaderNodeOutputMaterial')
+    sc.operation = 'SCALE'
+    L(ramp.outputs['Color'], sc.inputs[0])
+    L(tone, sc.inputs['Scale'])
+    L(sc.outputs[0], bs.inputs['Base Color'])
+    bs.inputs['Roughness'].default_value = 0.75
+    L(bs.outputs[0], out.inputs['Surface'])
+    _mats[key] = m
+    return m
+
+
 def empty(name, parent=None, at=(0, 0, 0)):
     o = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(o)

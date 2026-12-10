@@ -1,48 +1,154 @@
-"""The characters: original block people built from a short description (skin, hair, clothes, extras).
+"""The characters: original toy-block people built from a short description (skin, hair, clothes, extras).
 
-    character('nico', skin='#c98a5e', hair=('curls', '#2c1d18'), top=('hoodie', '#ff9d1e', '#fff3d6'), legs='#2f5fa8', shoes='#f4f1ea')
+    character('nico', skin='#d99a6c', hair=('messy', '#3a2219'), top=('hoodie', '#f58a1f', '#fff1cf'), legs='#34568f', shoes='#e9e6e0')
 
-Every joint bends (neck, waist, shoulders, elbows, hips, knees) and the face is drawn with real shapes, so it stays sharp up close.
+Six straight blocks (head, torso, two arms, two legs) that only turn at the neck, the shoulders and the hips. The clothes are
+painted on the blocks and the face is a simple drawing. Everything is generated: no files, no borrowed clothes, hair or faces.
 """
 import math
 
-from kit import arc, ball, box, empty, flat, mat, oval, tube
+import bpy
+
+from kit import arc, ball, box, empty, flat, mat, obj, oval, paint, rng, tube
 
 CAST = {}
-THIGH, SHIN, FOOT, HIP = 0.32, 0.30, 0.10, 0.72      # leg lengths; HIP = how high the hips are when standing
-HEAD_W, HEAD_D, HEAD_H = 0.66, 0.56, 0.58
+U = 0.38                                             # the side of an arm or a leg: everything is measured with it
+HIP = 2 * U                                          # how high the hips are: the legs are one piece
+ARM = 1.5 * U                                        # from the shoulder to the hand
+A, B, C = 0.255, 0.24, 0.24                          # half the width, depth and height of the head
+HEAD_W, HEAD_D, HEAD_H = 2 * A, 2 * B, 2 * C
 
 
 def character(name, **spec):
-    """Adds a character (or changes one that ships with the style). See the keys in build()."""
+    """Adds a character (or changes one that ships with the style). See the keys in Body."""
     CAST[name] = {**CAST.get(name, {}), **spec}
     return name
 
 
 # the town's people. The hero first
-character('nico', skin='#d3946a', hair=('curls', '#3a2219'), top=('hoodie', '#ffa21f', '#fff1cf'), legs='#2d62b3', shoes='#f3efe6', brows='#3a2219')
-character('lola', skin='#f2c39b', hair=('bob', '#7b3fb5'), top=('overall', '#fdf3df', '#e8476a'), legs='#e8476a', shoes='#4a2d6b', lashes=True, brows='#5b2c88')
-character('beto', skin='#efb88e', hair=('sides', '#b9b4ae'), top=('suit', '#2c5f58', '#f6efe0'), legs='#23433f', shoes='#2a211d', extra=['tophat', 'mustache', 'sash'], brows='#a9a29b', wide=1.16)
-character('rosa', skin='#a9683f', hair=('bun', '#4c3a35'), top=('apron', '#58b7c9', '#fffaf0'), legs='#37606e', shoes='#c6533d', extra=['kerchief'], lashes=True, brows='#3b2b27', wide=1.08)
-character('teo', skin='#f6cfaa', hair=('spikes', '#d9622b'), top=('stripes', '#3fa35b', '#eaf6d8'), legs='#5b4a3a', shoes='#2f3640', extra=['glasses'], brows='#b64c1d', height=0.9)
-character('maya', skin='#7c4a2f', hair=('puffs', '#20161a'), top=('dress', '#ffd23e', '#ff7a59'), legs='#7c4a2f', shoes='#ff7a59', lashes=True, brows='#20161a', height=0.86)
-character('gus', skin='#e8ad84', hair=('flat', '#5c4033'), top=('vest', '#c8dbe8', '#b8433a'), legs='#4d5966', shoes='#6b4226', extra=['beard', 'beanie'], brows='#5c4033', wide=1.2, height=1.06)
-character('ines', skin='#f0bd93', hair=('long', '#e3b04b'), top=('jacket', '#f7f2ea', '#3d6fd1'), legs='#2c3350', shoes='#d94f4f', lashes=True, brows='#b88a30')
+character('nico', skin='#dc9f72', hair=('messy', '#3b2318'), top=('hoodie', '#f2801c', '#fff1cf'), legs='#2f5288', shoes='#e2453c')
+character('lola', skin='#f6cda8', hair=('bob', '#7d3fc0'), top=('overall', '#fbf3e2', '#e0446c'), legs='#e0446c', shoes='#4a2d6b', lashes=True)
+character('beto', skin='#f0c096', hair=('sides', '#b9b4ae'), top=('suit', '#26332f', '#f6efe0'), legs='#26332f', shoes='#17120f', extra=['tophat', 'mustache', 'sash'])
+character('rosa', skin='#a9683f', hair=('bun', '#8d8580'), top=('apron', '#3fa3b8', '#fffaf0'), legs='#37606e', shoes='#c6533d', lashes=True)
+character('teo', skin='#f8d5b2', hair=('spikes', '#d9622b'), top=('stripes', '#2f9a50', '#eaf6d8'), legs='#5b4a3a', shoes='#2f3640', extra=['glasses'], height=0.86)
+character('maya', skin='#7c4a2f', hair=('puffs', '#20161a'), top=('dress', '#ffc928', '#ff7a59'), legs='#7c4a2f', shoes='#ff7a59', lashes=True, height=0.82)
+character('gus', skin='#e8b48c', hair=('flat', '#5c3b28'), top=('vest', '#c9d8e4', '#b0372f'), legs='#46505c', shoes='#6b4226', extra=['beard', 'beanie'], height=1.05)
+character('ines', skin='#f5c9a0', hair=('long', '#e0ab45'), top=('jacket', '#f7f2ea', '#2f62c9'), legs='#2c3350', shoes='#d94f4f', lashes=True)
 
 FACES = {
-    # eye: how open; pupil: its size; brow: (height, tilt; + = angry, - = worried); mouth: one of MOUTHS
-    'calm':     dict(eye=1.0, pupil=1.0, brow=(0.0, 0), mouth='smile'),
-    'happy':    dict(eye=1.0, pupil=1.12, brow=(0.03, -4), mouth='grin'),
-    'laugh':    dict(eye=0.22, pupil=1.0, brow=(0.05, -6), mouth='grin'),
-    'sly':      dict(eye=0.55, pupil=1.0, brow=(-0.01, 10), mouth='smirk'),
-    'surprise': dict(eye=1.22, pupil=0.72, brow=(0.085, -6), mouth='o'),
-    'scared':   dict(eye=1.25, pupil=0.5, brow=(0.07, -20), mouth='scream'),
-    'worried':  dict(eye=1.05, pupil=0.85, brow=(0.04, -20), mouth='tense'),
-    'sad':      dict(eye=0.8, pupil=1.05, brow=(0.02, -22), mouth='frown'),
-    'angry':    dict(eye=0.78, pupil=0.85, brow=(-0.035, 22), mouth='teeth'),
-    'bored':    dict(eye=0.45, pupil=1.0, brow=(-0.015, 0), mouth='line'),
-    'sleepy':   dict(eye=0.08, pupil=1.0, brow=(0.0, -4), mouth='line'),
+    # eyes: dot, round, half, shut or joy; pupil: its size; brow: (height, tilt; + = angry, - = worried) or None; mouth: one of the mouths
+    'calm':     dict(eyes='dot', mouth='smile'),
+    'happy':    dict(eyes='dot', mouth='grin'),
+    'laugh':    dict(eyes='joy', mouth='grin'),
+    'sly':      dict(eyes='half', pupil=1.0, brow=(-0.012, 10), mouth='smirk'),
+    'surprise': dict(eyes='round', pupil=0.85, brow=(0.03, -6), mouth='o'),
+    'scared':   dict(eyes='round', pupil=0.5, brow=(0.026, -20), mouth='scream'),
+    'worried':  dict(eyes='round', pupil=0.95, brow=(0.012, -18), mouth='wavy'),
+    'sad':      dict(eyes='half', pupil=1.15, brow=(0.012, -22), mouth='frown'),
+    'angry':    dict(eyes='half', pupil=0.9, brow=(-0.022, 20), mouth='teeth'),
+    'bored':    dict(eyes='half', pupil=1.0, brow=(-0.005, 0), mouth='line'),
+    'sleepy':   dict(eyes='shut', mouth='line'),
 }
+
+
+# ---------------------------------------------------------------------- the head and what follows its shape
+def on_head(az, polar, off=0.0):
+    """A point on the head: az 0 = the face, 90 = the character's left, 180 = the back; polar 0 = the crown, 180 = the chin."""
+    a, p = math.radians(az), math.radians(polar)
+    x, y, z = math.sin(p) * math.sin(a), -math.sin(p) * math.cos(a), math.cos(p)
+    r = (abs(x / (A + off)) ** 4 + abs(y / (B + off)) ** 4 + abs(z / (C + off)) ** 4) ** -0.25
+    return x * r, y * r, z * r + C
+
+
+def _mesh(name, verts, faces, smooth):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    return me
+
+
+def shell(m, parent, ends, off=0.0, start=0.0, n=48, rings=14, name='shell'):
+    """The head's surface from the crown (or from the polar angle start) down to the height ends(az). It makes the head, hair and hats."""
+    v, f = [], []
+    for i in range(n):
+        az = 360 * i / n
+        low = ends(az)
+        last = start
+        while last < 180 and on_head(az, last + 1, off)[2] > low:
+            last += 1
+        v += [on_head(az, start + (last - start) * k / rings, off) for k in range(rings + 1)]
+    for i in range(n):
+        for k in range(rings):
+            a, b = i * (rings + 1) + k, ((i + 1) % n) * (rings + 1) + k
+            f.append((a, a + 1, b + 1, b))
+    return obj(_mesh(name, v, f, True), m, parent)
+
+
+def locks(colors, parent, ends, seed, n=26, width=0.13, thick=0.045, off=0.03, flick=0.03, rough=0.04, layers=2):
+    """Hair made of pointed locks that fall from the crown to the height ends(az). flick: how much the tips open."""
+    r = rng('hair', seed)
+    sets = {c: ([], []) for c in colors}
+    for layer in range(layers):
+        for i in range(n):
+            az = 360 * (i + 0.5 * layer + r.uniform(-0.25, 0.25)) / n
+            low = ends(az) + r.uniform(-rough, rough) + layer * 0.07
+            o = off + 0.022 * layer + r.uniform(0, 0.012)
+            path = []
+            for q in range(8 + int(r.uniform(0, 14)), 92, 4):
+                p = on_head(az + 5 * math.sin(q * 0.05 + i), q, o)
+                if p[2] < low:
+                    break
+                path.append(p)
+            while path[-1][2] - 0.05 > low:                       # below the widest part it hangs, in front of or behind the shoulders
+                x, y, z = path[-1]
+                z -= 0.05
+                if z < 0.05:
+                    y = min(y, -U / 2 - 0.03) if math.cos(math.radians(az)) > 0.35 else max(y, U / 2 + 0.035)
+                path.append((x * 0.995, y, z))
+            m = len(path)
+            if m < 3:
+                continue
+            v, f = sets[colors[(i + layer) % len(colors)]]
+            side = (math.cos(math.radians(az)), math.sin(math.radians(az)))
+            out = (math.sin(math.radians(az)), -math.cos(math.radians(az)))
+            w = width * r.uniform(0.8, 1.2)
+            base = len(v)
+            for k, (x, y, z) in enumerate(path):
+                u = k / (m - 1)
+                a = w / 2 * min(1, 0.35 + 2.2 * u) * (1 - u ** 4) + 0.002
+                t = thick * (1 - 0.7 * u ** 3)
+                g = flick * u ** 3
+                x, y = x + out[0] * g, y + out[1] * g
+                up = t * max(0, 1 - 2.4 * u)                          # on top of the head "outwards" is up
+                v += [(x - side[0] * a, y - side[1] * a, z), (x + out[0] * t, y + out[1] * t, z + up), (x + side[0] * a, y + side[1] * a, z), (x - out[0] * 0.02, y - out[1] * 0.02, z)]
+            for k in range(m - 1):
+                for j in range(4):
+                    a, b = base + k * 4 + j, base + k * 4 + (j + 1) % 4
+                    f.append((a, a + 4, b + 4, b))
+            f += [(base + 3, base + 2, base + 1, base), tuple(base + (m - 1) * 4 + j for j in range(4))]
+    for c, (v, f) in sets.items():
+        obj(_mesh('locks', v, f, False), mat(c, 0.6), parent)
+
+
+def shade(c, k):
+    """The same color, darker (k < 1) or lighter (k > 1)."""
+    v = [int(c.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)]
+    return '#%02x%02x%02x' % tuple(max(0, min(255, round(x * k))) for x in v)
+
+
+def line(front, side, back):
+    """Where the hair ends around the head: heights in front, at the ears and behind."""
+    marks = [(0, front), (48, front), (72, side), (115, side), (150, back), (180, back)]
+
+    def at(az):
+        d = abs((az + 180) % 360 - 180)
+        for (a, x), (b, y) in zip(marks, marks[1:]):
+            if d <= b:
+                return x + (y - x) * (d - a) / (b - a)
+        return back
+    return at
 
 
 class Body:
@@ -51,232 +157,238 @@ class Body:
     def __init__(self, name, spec, uid):
         self.name, self.spec = name, spec
         s = spec
-        W = s.get('wide', 1.0)
         self.root = empty('A_%s' % uid)
         self.size = s.get('height', 1.0)
         J = self.J = {}
-        skin, top = s['skin'], s['top']
-        kind, c1, c2 = (*top, '#ffffff')[:3]
+        skin = s['skin']
+        kind, c1, c2 = (*s['top'], '#ffffff')[:3]
         legs, shoes = s['legs'], s['shoes']
         J['body'] = empty('body', self.root)                       # bounces, leans and squashes
         J['hips'] = empty('hips', J['body'], (0, 0, HIP))
+        sole = '#f7f4ee' if shoes.lower() != '#f7f4ee' else '#b9b4ae'
         bare = kind == 'dress'
+        leg = [(0, sole, 0), (0.06, shoes, 1), (0.2, '#fbf7ee' if bare else shade(legs, 0.72), 1), (0.34 if bare else 0.235, legs, 0 if bare else 1)]
+        if bare:
+            leg.append((0.8, c1, 1))
         for side, k in ((1, 'l'), (-1, 'r')):                      # facing -Y, the character's left hand is at +X
-            hip = J['hip_' + k] = empty('hip', J['hips'], (side * 0.14 * W, 0, 0))
-            box((0.235, 0.26, THIGH + 0.12), legs, hip, (0, 0, -THIGH / 2), r=0.07)
-            knee = J['knee_' + k] = empty('knee', hip, (0, 0, -THIGH))
-            box((0.215, 0.24, SHIN + 0.1), legs, knee, (0, 0, -SHIN / 2 + 0.01), r=0.07)
-            if bare:
-                box((0.225, 0.25, 0.1), '#fff7ea', knee, (0, 0, -SHIN + 0.03), r=0.03)
-            foot = J['foot_' + k] = empty('foot', knee, (0, 0, -SHIN))
-            box((0.25, 0.37, 0.15), shoes, foot, (0, -0.055, -FOOT + 0.085), r=0.055)
-            box((0.265, 0.39, 0.045), '#fdfbf5' if shoes.lower() not in ('#f3efe6', '#fdfbf5') else '#d8574a', foot, (0, -0.055, -FOOT + 0.022), r=0.02)
-        box((0.5 * W, 0.31, 0.2), legs, J['hips'], (0, 0, 0.03), r=0.07)
-        t = J['waist'] = empty('waist', J['hips'], (0, 0, 0.06))
-        self._clothes(t, kind, c1, c2, W, skin)
-        sleeve, cuff = {'overall': (c1, c1), 'apron': (c1, c1), 'vest': (c1, c1), 'jacket': (c2, c2)}.get(kind, (c1, c1))
-        short = kind in ('overall', 'dress')
+            hip = J['hip_' + k] = empty('hip', J['hips'], (side * U / 2, 0, 0))
+            box((U - 0.006, U - 0.004, HIP), paint(leg, HIP), hip, (0, 0, -HIP / 2), r=0.02)
+            f = -U / 2 - 0.002
+            flat(oval(0.27, 0.15, a0=0, a1=180), sole, hip, (0, f, -HIP + 0.045))                       # the toe of the shoe
+            for i in range(2):
+                flat([(-0.07, 0), (0.07, 0), (0.07, 0.013), (-0.07, 0.013)], sole, hip, (0, f - 0.001, -HIP + 0.128 + i * 0.022))
+            if not bare and kind not in ('suit', 'overall'):                                              # seam and pocket of the trousers
+                flat([(-0.004, 0), (0.004, 0), (0.004, 0.5), (-0.004, 0.5)], shade(legs, 1.35), hip, (side * 0.165, f, -0.53))
+                flat(arc(0.13, 0.05, 0.009), shade(legs, 1.35), hip, (side * 0.11, f, -0.1), (0, side * 24, 0))
+        t = J['waist'] = empty('waist', J['hips'], (0, 0, 0))
+        self._clothes(t, kind, c1, c2, skin, legs)
+        sleeve = c2 if kind == 'jacket' else c1
+        if kind in ('tee', 'stripes', 'overall', 'dress'):          # short sleeves
+            arm = [(0, skin, 0), (0.52, shade(sleeve, 0.8), 1), (0.55, sleeve, 1)]
+        else:
+            arm = [(0, skin, 0), (0.14, c2 if kind == 'suit' else shade(sleeve, 0.78), 1), (0.2, sleeve, 1)]
+        if kind == 'stripes':
+            arm += [(0.66, c2, 1), (0.77, sleeve, 1), (0.88, c2, 1)]
         for side, k in ((1, 'l'), (-1, 'r')):
-            sh = J['sh_' + k] = empty('shoulder', t, (side * (0.28 * W + 0.095), 0, 0.46))
-            box((0.2, 0.23, 0.36), sleeve, sh, (0, 0, -0.115), r=0.075)
-            el = J['el_' + k] = empty('elbow', sh, (0, 0, -0.255))
-            box((0.17 if short else 0.185, 0.19 if short else 0.205, 0.31), skin if short else sleeve, el, (0, 0, -0.1), r=0.065)
-            if not short:
-                box((0.2, 0.22, 0.06), c2 if kind in ('hoodie', 'stripes') else cuff, el, (0, 0, -0.225), r=0.025)
-            hand = J['hand_' + k] = empty('hand', el, (0, 0, -0.31))
-            box((0.17, 0.18, 0.16), skin, hand, (0, 0, 0.0), r=0.06)
-            box((0.06, 0.07, 0.11), skin, hand, (-side * 0.03, -0.1, 0.025), (20, 0, 0), r=0.028)      # thumb
-        tube(0.1, 0.12, skin, t, (0, 0, 0.6))
-        h = J['head'] = empty('head', t, (0, 0, 0.6))
-        box((HEAD_W, HEAD_D, HEAD_H), skin, h, (0, 0, HEAD_H / 2 + 0.02), r=0.13)
-        for side in (1, -1):
-            box((0.07, 0.13, 0.15), skin, h, (side * (HEAD_W / 2 + 0.015), 0.02, 0.27), r=0.03)
+            sh = J['sh_' + k] = empty('shoulder', t, (side * 1.5 * U, 0, 1.5 * U))
+            box((U - 0.006, U - 0.004, 2 * U), paint(arm, 2 * U), sh, (0, 0, -U / 2), r=0.02)
+            J['hand_' + k] = empty('hand', sh, (0, 0, -ARM))
+        h = J['head'] = empty('head', t, (0, 0, 2 * U))
+        shell(mat(skin, 0.6), h, lambda az: -1, rings=26, name='head')
         self._hair(h, *s['hair'])
         self._face(h, s)
         for e in s.get('extra', []):
             if e in EXTRAS:
-                EXTRAS[e](self, h, t, W)
+                EXTRAS[e](self, h, t)
             else:
                 raise ValueError('unknown extra %r for %s (there are: %s)' % (e, name, ', '.join(EXTRAS)))
+        for o in h.children_recursive:                              # hair and hats don't darken the face
+            o.visible_shadow = o.name.startswith('head')
 
-    # ------------------------------------------------------------------ clothes
-    def _clothes(self, t, kind, a, b, W, skin):
-        w, d, h = 0.56 * W, 0.34, 0.58
-        f = -d / 2                                                 # the front of the chest
-        z = h / 2
-        torso = lambda c, **k: box((w, d, h), c, t, (0, 0, z), r=0.09, **k)
+    # ------------------------------------------------------------------ clothes: painted on the torso (0.76 wide and tall, 0.38 deep)
+    def _clothes(self, t, kind, a, b, skin, legs):
+        w = h = 2 * U
+        y = [-U / 2 - 0.002]
+
+        def draw(pts, c, x=0.0, z=0.0, turn=0.0):                   # each drawing goes a hair in front of the last one
+            y[0] -= 0.0007
+            return flat(pts, mat(c, 0.85), t, (x, y[0], z), (0, turn, 0))
+        rect = lambda p, q: [(-p / 2, -q / 2), (p / 2, -q / 2), (p / 2, q / 2), (-p / 2, q / 2)]
+        torso = lambda bands: box((w, U, h), paint(bands, h), t, (0, 0, h / 2), r=0.02)
+        dark, lite = shade(a, 0.72), shade(a, 1.14)
+        neck = lambda c=skin, d=0.15: draw(oval(0.3, d, a0=180, a1=360), c, 0, h - 0.012)
         if kind == 'hoodie':
-            torso(a)
-            box((w + 0.02, d + 0.02, 0.09), b, t, (0, 0, 0.04), r=0.035)
-            box((w * 0.62, 0.05, 0.17), a, t, (0, f - 0.012, 0.17), r=0.024)                        # pocket
-            box((w * 0.8, d * 0.95, 0.13), a, t, (0, 0.05, h + 0.0), r=0.06)                        # hood
-            for x in (-0.07, 0.07):
-                box((0.026, 0.026, 0.16), b, t, (x, f - 0.012, h - 0.12), r=0.012)
-            flat(oval(0.15, 0.15), b, t, (0, f - 0.004, 0.35))
-            flat(oval(0.09, 0.09), a, t, (0, f - 0.007, 0.35))
+            torso([(0, dark, 1), (0.075, a, 1)])
+            draw([(-0.2, 0), (0.2, 0), (0.2, 0.07), (0.13, 0.2), (-0.13, 0.2), (-0.2, 0.07)], dark, 0, 0.085)
+            draw([(-0.188, 0.01), (0.188, 0.01), (0.188, 0.068), (0.124, 0.19), (-0.124, 0.19), (-0.188, 0.068)], lite, 0, 0.085)
+            draw(oval(0.42, 0.25, a0=180, a1=360), dark, 0, h - 0.012)
+            draw(oval(0.3, 0.16, a0=180, a1=360), b, 0, h - 0.012)
+            for x in (-0.085, 0.085):
+                draw(rect(0.02, 0.2), b, x, h - 0.2)
+                draw(rect(0.028, 0.03), shade(b, 0.7), x, h - 0.3)
+            box((0.62, 0.1, 0.2), mat(dark, 0.9), t, (0, U / 2 + 0.02, h - 0.1), r=0.045)
         elif kind == 'stripes':
-            torso(a)
-            for i in range(3):
-                box((w + 0.012, d + 0.012, 0.07), b, t, (0, 0, 0.1 + i * 0.155), r=0.03)
-            box((0.3, 0.27, 0.07), b, t, (0, 0, h), r=0.03)
+            torso([(0, a, 1)] + [(0.1 + 0.11 * i, b if i % 2 == 0 else a, 1) for i in range(8)])
+            neck()
         elif kind == 'overall':
-            torso(a)
-            box((w + 0.025, d + 0.025, 0.25), b, t, (0, 0, 0.11), r=0.07)
-            box((w * 0.64, 0.05, 0.22), b, t, (0, f - 0.008, 0.33), r=0.022)
-            for x in (-1, 1):
-                box((0.07, d + 0.04, 0.05), b, t, (x * w * 0.27, 0, h - 0.005), r=0.02)
-                box((0.07, 0.035, 0.17), b, t, (x * w * 0.27, f - 0.01, h - 0.1), r=0.015)
-                tube(0.03, 0.02, '#ffd257', t, (x * w * 0.25, f - 0.036, 0.4), (90, 0, 0))
-            box((0.15, 0.02, 0.11), a, t, (0, f - 0.032, 0.31), r=0.009)
+            torso([(0, b, 1), (0.3, a, 1)])
+            neck()
+            draw(rect(0.46, 0.33), b, 0, 0.37)
+            for x in (-0.19, 0.19):
+                draw(rect(0.08, 0.3), b, x, h - 0.15)
+                draw(oval(0.055, 0.055), '#ffd257', x, 0.49)
+            draw(rect(0.22, 0.15), shade(b, 0.74), 0, 0.37)
+            draw(rect(0.2, 0.13), shade(b, 1.1), 0, 0.368)
         elif kind == 'suit':
-            torso(a)
-            box((0.19, 0.03, 0.4), b, t, (0, f - 0.003, 0.37), r=0.012)
+            torso([(0, a, 1)])
+            draw([(0, 0), (0.17, 0.43), (-0.17, 0.43)], b, 0, h - 0.44)
+            draw([(0, 0), (0.045, 0.07), (0.025, 0.31), (-0.025, 0.31), (-0.045, 0.07)], '#b5302c', 0, h - 0.38)
             for x in (-1, 1):
-                box((0.1, 0.035, 0.36), a, t, (x * 0.1, f - 0.014, 0.4), (0, x * 14, 0), r=0.015)
-                box((0.11, 0.05, 0.06), '#c43b3b', t, (x * 0.055, f - 0.03, h - 0.055), (0, x * 14, 0), r=0.022)   # bow tie
+                draw([(0, 0), (x * 0.17, 0.43), (x * 0.25, 0.4), (x * 0.2, 0.26), (x * 0.24, 0.22)], shade(a, 1.5), 0, h - 0.44)
             for i in range(2):
-                tube(0.022, 0.02, '#ffd257', t, (0, f - 0.018, 0.2 + i * -0.1), (90, 0, 0))
+                draw(oval(0.035, 0.035), '#ffd257', 0, 0.24 - i * 0.12)
         elif kind == 'apron':
-            torso(a)
-            box((w * 0.74, 0.04, 0.43), b, t, (0, f - 0.008, 0.24), r=0.018)
-            box((w * 0.82, 0.05, 0.3), b, t, (0, f - 0.02, -0.12), r=0.022)
-            box((w + 0.02, d + 0.02, 0.05), b, t, (0, 0, 0.1), r=0.02)
-            box((0.22, 0.02, 0.11), a, t, (0, f - 0.036, 0.02), r=0.009)
-            for x in (-1, 1):
-                box((0.05, d + 0.03, 0.04), b, t, (x * w * 0.3, 0, h - 0.005), r=0.015)
+            torso([(0, a, 1)])
+            neck()
+            draw(rect(0.5, 0.56), shade(b, 0.86), 0, 0.28)
+            draw(rect(0.48, 0.55), b, 0, 0.28)
+            for x in (-0.19, 0.19):
+                draw(rect(0.06, 0.22), b, x, h - 0.11)
+            draw(rect(0.26, 0.15), shade(b, 0.8), 0, 0.2)
+            draw(rect(0.24, 0.13), '#ffffff', 0, 0.2)
         elif kind == 'dress':
-            torso(a)
-            box((w + 0.14, d + 0.16, 0.34), a, t, (0, 0, -0.06), r=0.08, taper=1.18)
-            box((w + 0.03, d + 0.03, 0.06), b, t, (0, 0, 0.13), r=0.025)
-            for x, zz in ((-0.14, 0.4), (0.12, 0.45), (0.02, 0.28), (-0.17, 0.24), (0.18, 0.28)):
-                flat(oval(0.06, 0.06), b, t, (x, f - 0.004, zz))
-        elif kind == 'vest':
-            torso(a)
+            torso([(0, a, 1), (0.2, b, 1), (0.28, a, 1)])
+            neck()
+            for x, z in ((-0.26, 0.5), (-0.1, 0.42), (0.1, 0.5), (0.27, 0.4), (-0.25, 0.31), (0.05, 0.3), (-0.2, 0.08), (0.02, 0.06), (0.24, 0.09)):
+                draw(oval(0.06, 0.06), b, x, z)
+        elif kind in ('vest', 'jacket'):
+            torso([(0, shade(b, 0.8), 1), (0.07, b, 1)])
+            draw(rect(0.24, h - 0.02), a, 0, h / 2)
+            draw(oval(0.22, 0.12, a0=180, a1=360), skin, 0, h - 0.012)
             for x in (-1, 1):
-                box((w * 0.4, d + 0.05, h * 0.94), b, t, (x * w * 0.32, 0, z - 0.01), r=0.06)
-                box((0.13, 0.03, 0.09), b, t, (x * w * 0.32, f - 0.035, 0.2), r=0.012)
-            box((w * 0.9, 0.06, h * 0.9), b, t, (0, d / 2, z), r=0.025)
-        elif kind == 'jacket':
-            torso(a)
-            for x in (-1, 1):
-                box((w * 0.36, d + 0.05, h + 0.02), b, t, (x * w * 0.35, 0, z), r=0.06)
-                box((0.08, 0.05, 0.2), b, t, (x * 0.1, f - 0.02, h - 0.1), (0, x * 18, 0), r=0.02)
-            box((w, 0.06, h), b, t, (0, d / 2 - 0.005, z), r=0.025)
+                draw([(x * 0.11, 0), (x * 0.25, 0), (x * 0.11, -0.22)], shade(b, 1.22), 0, h - 0.012)
+                draw(rect(0.012, h - 0.04), shade(b, 0.65), x * 0.125, h / 2)
+                draw(rect(0.15, 0.018), shade(b, 0.6), x * 0.25, 0.23, x * -14)
         else:
-            torso(a)                                                # 'tee': plain, with a stripe across the chest
-            box((w + 0.012, d + 0.012, 0.1), b, t, (0, 0, 0.36), r=0.035)
+            torso([(0, a, 1)])                                       # 'tee': plain, with a band across the chest
+            neck()
+            draw(rect(w - 0.04, 0.1), b, 0, 0.42)
 
-    # ------------------------------------------------------------------ hair (the head goes from z 0.02 to 0.60)
+    # ------------------------------------------------------------------ hair
     def _hair(self, h, kind, c):
-        w, d, top = HEAD_W, HEAD_D, 0.02 + HEAD_H
-        cap = lambda z=0.17, o=0.05: box((w + o, d + o, z), c, h, (0, 0.012, top - z / 2 + 0.035), r=0.1)
-        back = lambda z, o=0.05: box((w + o, 0.2, z), c, h, (0, d / 2 - 0.07, top - z / 2 + 0.02), r=0.08)
-        if kind == 'curls':
-            cap(0.14)
-            back(0.36)
-            for i in range(5):
-                for j in range(4):
-                    x, y = (i - 2) * 0.152, (j - 1.5) * 0.16
-                    k = 1 - 0.35 * (abs(i - 2) / 2) ** 2
-                    box((0.19, 0.19, 0.19), c, h, (x, y - 0.01, top + 0.065 * k), ((i * 37 + j * 23) % 40 - 20, (i * 53 + j * 31) % 40 - 20, (i * 29 + j * 47) % 60), r=0.07)
+        tones = [c, shade(c, 0.82), shade(c, 1.16)]
+        cap = lambda e, off=0.022: shell(mat(shade(c, 0.75), 0.8), h, lambda az: e(az) + 0.05, off)
+        hat = {'beanie', 'tophat', 'cap'} & set(self.spec.get('extra', []))
+        if kind in ('messy', 'spikes', 'bob', 'long', 'flat', 'bun', 'puffs', 'curls'):
+            e = {'messy': line(0.36, 0.22, 0.1), 'spikes': line(0.37, 0.28, 0.16), 'bob': line(0.365, 0.03, 0.0), 'long': line(0.375, -0.02, -0.42),
+                 'flat': line(0.385, 0.27, 0.13), 'bun': line(0.385, 0.26, 0.12), 'puffs': line(0.39, 0.27, 0.14), 'curls': line(0.38, 0.22, 0.1)}[kind]
+            cap(e)
+        if hat and kind in ('messy', 'spikes', 'flat', 'curls'):
+            locks(tones, h, e, self.name, off=0.012, thick=0.02, layers=1, rough=0.03)
+        elif kind == 'messy':
+            locks(tones, h, e, self.name, n=22, width=0.15, thick=0.06, flick=0.06, rough=0.05, layers=3)
         elif kind == 'spikes':
-            cap(0.15)
-            back(0.3)
-            for i in range(5):
-                for j in range(3):
-                    box((0.14, 0.15, 0.25), c, h, ((i - 2) * 0.145, (j - 1) * 0.18, top + 0.06), (-14 + j * -16, (i - 2) * 13, 0), r=0.045, taper=1.25)
+            locks(tones, h, e, self.name, n=17, width=0.17, thick=0.07, flick=0.13, rough=0.04, layers=3)
         elif kind == 'bob':
-            cap(0.2, 0.08)
-            back(0.6, 0.08)
-            for x in (-1, 1):
-                box((0.13, 0.42, 0.5), c, h, (x * (w / 2 + 0.005), 0.07, 0.33), r=0.055)
-            box((w * 0.94, 0.11, 0.15), c, h, (0, -d / 2 + 0.005, top - 0.055), r=0.05)              # fringe
-            box((0.12, 0.05, 0.06), '#ffd257', h, (w / 2 - 0.08, -d / 2 - 0.055, top - 0.03), (0, 20, 0), r=0.02)   # clip
+            locks(tones, h, e, self.name, n=30, width=0.12, flick=-0.01, rough=0.015)
         elif kind == 'long':
-            cap(0.18, 0.08)
-            back(0.95, 0.06)
-            for x in (-1, 1):
-                box((0.12, 0.3, 0.72), c, h, (x * (w / 2 + 0.005), 0.1, 0.24), r=0.05)
-            box((w * 0.56, 0.1, 0.14), c, h, (-0.13, -d / 2 + 0.01, top - 0.04), (0, -10, 0), r=0.045)
-            box((w * 0.42, 0.1, 0.12), c, h, (0.18, -d / 2 + 0.01, top - 0.03), (0, 14, 0), r=0.045)
-        elif kind == 'bun':
-            cap(0.16)
-            back(0.42)
-            box((0.3, 0.3, 0.26), c, h, (0, 0.06, top + 0.14), r=0.1)
-        elif kind == 'puffs':
-            cap(0.15)
-            back(0.36)
-            for x in (-1, 1):
-                box((0.3, 0.3, 0.3), c, h, (x * 0.31, 0.05, top + 0.07), (0, x * 25, 0), r=0.12)
-                box((0.12, 0.13, 0.07), '#ff7a59', h, (x * 0.22, 0.04, top + 0.0), (0, x * 40, 0), r=0.03)
-        elif kind == 'flat':
-            cap(0.2)
-            back(0.34)
+            locks(tones, h, e, self.name, n=32, width=0.12, flick=0.01, rough=0.04)
+        elif kind in ('flat', 'bun', 'puffs'):
+            locks(tones, h, e, self.name, n=30, width=0.1, thick=0.028, off=0.016, flick=0.0, rough=0.02)
+            r = rng('tuft', self.name)
+            spots = {'bun': [(0, 0.06, HEAD_H + 0.11)], 'puffs': [(-0.25, 0.04, HEAD_H + 0.05), (0.25, 0.04, HEAD_H + 0.05)]}.get(kind, [])
+            for x, y, z in spots:
+                for i in range(16):
+                    a, q = i * 2.4, math.acos(1 - 2 * (i + 0.5) / 16)
+                    box((0.11, 0.11, 0.11), tones[i % 3], h, (x + 0.085 * math.sin(q) * math.cos(a), y + 0.085 * math.sin(q) * math.sin(a), z + 0.08 * math.cos(q)),
+                        (r.uniform(0, 90), r.uniform(0, 90), 0), r=0.025)
+        elif kind == 'curls':
+            r = rng('curls', self.name)
+            for q, n in ((8, 4), (32, 10), (52, 16), (70, 20), (86, 22), (100, 22), (114, 22)):
+                for i in range(n):
+                    az = 360 * (i + r.random() * 0.5) / n
+                    p = on_head(az, q, 0.045)
+                    if p[2] > e(az):
+                        box((0.1, 0.1, 0.1), tones[(i + q) % 3], h, p, (r.uniform(0, 90), r.uniform(0, 90), r.uniform(0, 90)), r=0.026)
         elif kind == 'sides':
-            for x in (-1, 1):
-                box((0.1, 0.34, 0.26), c, h, (x * (w / 2 + 0.002), 0.08, 0.36), r=0.045)
-            box((w + 0.02, 0.12, 0.26), c, h, (0, d / 2 - 0.03, 0.34), r=0.05)
+            shell(mat(c, 0.8), h, lambda az: 0.2 if 62 < az < 298 else 0.37, 0.016, start=52)
         elif kind != 'none':
             raise ValueError('unknown hair %r' % kind)
 
-    # ------------------------------------------------------------------ face
+    # ------------------------------------------------------------------ face: a drawing that changes all at once
     def _face(self, h, s):
-        y = -HEAD_D / 2
-        F = self.F = empty('face', h, (0, y, 0))
-        white, dark = mat('#ffffff', 0.35), mat('#17131c', 0.3)
-        self.eyes, self.brows = [], []
-        for x in (0.145, -0.145):
-            e = empty('eye', F, (x, -0.003, 0.315))
-            flat(oval(0.178, 0.222), mat('#2a1d1a', 0.5), e, (0, 0.0015, 0.004), name='rim')
-            flat(oval(0.158, 0.2), white, e, (0, -0.001, 0))
-            p = empty('pupil', e, (0, -0.0025, 0))
-            flat(oval(0.098, 0.124), dark, p)
-            flat(oval(0.036, 0.042), mat('#ffffff', glow=1.0), p, (-0.02, -0.0015, 0.028))
-            if s.get('lashes'):
-                for a in (-1, 0, 1):
-                    flat([(-0.011, 0), (0.011, 0), (0.0, 0.05)], dark, e, (math.copysign(0.052, x) + a * 0.022, 0.0005, 0.086 - abs(a) * 0.008), (0, math.copysign(26, x) + a * 18, 0))
-            self.eyes.append((e, p))
-            b = box((0.165, 0.035, 0.042), s.get('brows', '#2a1d1a'), F, (x, -0.012, 0.465), r=0.016)
-            self.brows.append((b, 1 if x > 0 else -1))
-        for x in (0.235, -0.235):
-            flat(oval(0.085, 0.05), mat(s.get('cheeks', '#f08a7c'), 0.8), F, (x, -0.002, 0.178))
+        F = self.F = empty('face', h, (0, -B - 0.003, 0))
+        ink, white = mat('#15110f', 0.6), mat('#ffffff', 0.5)
+        self.eyes, self.pupils, self.brows = {k: [] for k in ('dot', 'round', 'half', 'shut', 'joy')}, [], []
+        for x in (0.088, -0.088):
+            o = math.copysign(1, x)
+
+            def eye(kind):
+                e = empty('eye_' + kind, F, (x, 0, 0.268))
+                self.eyes[kind].append(e)
+                if s.get('lashes') and kind != 'joy':
+                    z = {'dot': 0.034, 'round': 0.062, 'half': 0.012, 'shut': -0.012}[kind]
+                    for i in (0, 1):
+                        flat([(-0.007, 0), (0.007, 0), (0, 0.04)], ink, e, (o * ((0.008 if kind == 'dot' else 0.038) + i * 0.013), 0.0004, z - i * 0.016), (0, o * (34 + 24 * i), 0))
+                return e
+            flat(oval(0.042, 0.1), ink, eye('dot'))
+            for kind, a0 in (('round', 0), ('half', 180)):
+                e = eye(kind)
+                flat(oval(0.158, 0.158, a0=a0, a1=360), ink, e, (0, 0, 0.018 if a0 else 0))
+                flat(oval(0.134, 0.134, a0=a0, a1=360), white, e, (0, -0.0012, 0.01 if a0 else 0))
+                if a0:
+                    flat([(-0.086, 0), (0.086, 0), (0.086, 0.016), (-0.086, 0.016)], ink, e, (0, -0.0036, 0.006))
+                p = flat(oval(0.05, 0.05), ink, e, (0, -0.0024, 0))
+                self.pupils.append((p, -0.024 if a0 else 0.0, kind))
+            flat(arc(0.105, 0.018, 0.016), ink, eye('shut'))
+            flat(arc(0.105, -0.05, 0.018), ink, eye('joy'))
+            b = flat([(-0.06, -0.008), (0.06, -0.008), (0.06, 0.008), (-0.06, 0.008)], mat(s.get('brows', '#15110f'), 0.6), F, (x, -0.003, 0.365))
+            self.brows.append((b, o))
         m = self.mouths = {}
-        at = (0, -0.003, 0.13)
-        red, tongue, tooth = mat('#5a1420', 0.5), mat('#e8626c', 0.5), mat('#fffdf6', 0.4)
+        red, tongue = mat('#6b1a1f', 0.6), mat('#e8626c', 0.6)
 
         def mouth(name, *parts):
-            e = empty('mouth_' + name, F, at)
+            e = empty('mouth_' + name, F, (0, 0, 0.125))
             for i, (pts, c, dx, dz) in enumerate(parts):
-                flat(pts, c, e, (dx, -0.0016 * i, dz))
+                flat(pts, c, e, (dx, -0.0012 * i, dz))
             m[name] = e
-        half = oval(0.25, 0.23, a0=180, a1=360)
-        mouth('smile', (arc(0.21, 0.065, 0.027), dark, 0, 0))
-        mouth('smirk', (arc(0.17, 0.045, 0.027), dark, 0.035, 0.005))
-        mouth('frown', (arc(0.19, -0.06, 0.027), dark, 0, 0))
-        mouth('line', (arc(0.16, 0.004, 0.026), dark, 0, 0))
-        mouth('tense', (arc(0.12, -0.028, 0.024), dark, 0.012, 0))
-        mouth('grin', (half, red, 0, 0.05), (oval(0.14, 0.08, a0=180, a1=360), tongue, 0, -0.015), ([(-0.115, 0), (0.115, 0), (0.105, -0.036), (-0.105, -0.036)], tooth, 0, 0.05))
-        mouth('o', (oval(0.11, 0.13), red, 0, -0.005), (oval(0.065, 0.045), tongue, 0, -0.04))
-        mouth('scream', (oval(0.2, 0.19), red, 0, -0.01), (oval(0.12, 0.06), tongue, 0, -0.065), ([(-0.07, 0), (0.07, 0), (0.06, -0.03), (-0.06, -0.03)], tooth, 0, 0.07))
-        mouth('teeth', ([(-0.11, 0.04), (0.11, 0.04), (0.11, -0.04), (-0.11, -0.04)], dark, 0, 0), ([(-0.098, 0.028), (0.098, 0.028), (0.098, -0.028), (-0.098, -0.028)], tooth, 0, 0), ([(-0.1, 0.004), (0.1, 0.004), (0.1, -0.004), (-0.1, -0.004)], dark, 0, 0))
-        mouth('talk', (oval(0.17, 0.14), red, 0, 0), (oval(0.1, 0.05), tongue, 0, -0.035), ([(-0.06, 0), (0.06, 0), (0.05, -0.024), (-0.05, -0.024)], tooth, 0, 0.058))
+        mouth('smile', (arc(0.19, 0.062, 0.015), ink, 0, 0.01))
+        mouth('smirk', (arc(0.12, 0.026, 0.015), ink, 0.03, 0))
+        mouth('frown', (arc(0.13, -0.04, 0.015), ink, 0, 0))
+        mouth('line', (arc(0.1, 0.002, 0.014), ink, 0, 0))
+        mouth('wavy', (arc(0.052, -0.02, 0.013), ink, -0.045, 0), (arc(0.052, 0.02, 0.013), ink, 0.0, 0.0), (arc(0.052, -0.02, 0.013), ink, 0.045, 0))
+        mouth('grin', (oval(0.2, 0.18, a0=180, a1=360), ink, 0, 0.055), (oval(0.174, 0.152, a0=180, a1=360), red, 0, 0.045), (oval(0.1, 0.05, a0=180, a1=360), tongue, 0, 0.0),
+              ([(-0.084, 0), (0.084, 0), (0.078, -0.026), (-0.078, -0.026)], white, 0, 0.045))
+        mouth('o', (oval(0.07, 0.082), ink, 0, 0), (oval(0.044, 0.054), red, 0, 0))
+        mouth('scream', (oval(0.135, 0.125), ink, 0, 0), (oval(0.11, 0.1), red, 0, 0), (oval(0.07, 0.034), tongue, 0, -0.028))
+        mouth('teeth', ([(-0.08, -0.03), (0.08, -0.03), (0.08, 0.03), (-0.08, 0.03)], ink, 0, 0), ([(-0.07, -0.02), (0.07, -0.02), (0.07, 0.02), (-0.07, 0.02)], white, 0, 0),
+              *[([(-0.0025, -0.02), (0.0025, -0.02), (0.0025, 0.02), (-0.0025, 0.02)], ink, i * 0.035, 0) for i in (-1, 0, 1)])
+        mouth('talk', (oval(0.12, 0.1), ink, 0, 0), (oval(0.096, 0.078), red, 0, 0), (oval(0.06, 0.028), tongue, 0, -0.02))
 
-    def face(self, eye, pupil, brow, mouth, look=(0, 0), blink=0.0, open_=None):
-        """Sets the face: numbers come already blended from Actor. open_: how open the talking mouth is (None = not talking)."""
-        e = max(0.06, eye * (1 - blink))
-        for o, p in self.eyes:
-            o.scale = (1 + 0.06 * max(0, eye - 1), 1, e)
-            p.location.x, p.location.z = look[0] * 0.03, look[1] * 0.034
-            p.scale = (pupil, 1, pupil * min(1.0, 0.5 + 0.5 * e) / max(e, 0.35) if e < 1 else pupil / e)
+    def face(self, eyes, mouth, pupil=1.0, brow=None, look=(0, 0), blink=False, open_=None, k=1.0):
+        """Sets the face. k: the little pop when it changes. open_: how open the talking mouth is (None = not talking)."""
+        kind = 'shut' if blink and eyes != 'joy' else eyes
+        off = (1e-4,) * 3
+        for name, pair in self.eyes.items():
+            for e in pair:
+                e.scale = (k, 1, k) if name == kind else off
+                if name == 'dot':
+                    e.delta_location.x, e.delta_location.z = look[0] * 0.016, look[1] * 0.012
+        for p, z, _ in self.pupils:
+            p.location.x, p.location.z = look[0] * 0.036, z + look[1] * (0.034 if z == 0 else 0.008)
+            p.scale = (pupil, 1, pupil)
         for b, side in self.brows:
-            b.location.z = 0.465 + brow[0] + 0.02 * min(0, e - 1)
-            b.rotation_euler.y = math.radians(-brow[1] * side)
+            b.scale = off if brow is None else (1, 1, 1)
+            if brow:
+                b.location.z = 0.374 + brow[0] - (0.052 if eyes == 'half' else 0)
+                b.rotation_euler.y = math.radians(-brow[1] * side)
         show = 'talk' if open_ is not None and open_ > 0.12 else mouth
-        for k, o in self.mouths.items():
-            o.scale = (0, 0, 0) if k != show else (1, 1, 1) if show != 'talk' else (0.75 + 0.3 * open_, 1, 0.35 + 0.85 * open_)
+        for name, o in self.mouths.items():
+            o.scale = off if name != show else (k, 1, k) if show != 'talk' else (0.75 + 0.3 * open_, 1, 0.35 + 0.85 * open_)
 
 
 # ---------------------------------------------------------------------- extras: anything worn. Add yours with @extra('name')
+# head: z goes from 0 (chin) to 0.48 (crown) and the face is at y = -0.24.   torso: z from 0 to 0.76, its front at y = -0.19
 EXTRAS = {}
 
 
@@ -288,68 +400,79 @@ def extra(name):
 
 
 @extra('glasses')
-def _glasses(b, head, torso, W):
-    y = -HEAD_D / 2 - 0.03
+def _glasses(b, head, torso):
+    m = mat('#20242e', 0.4)
     for x in (-1, 1):
-        for dx, dz, sx, sz in ((0, 0.125, 0.25, 0.026), (0, -0.125, 0.25, 0.026), (0.117, 0, 0.026, 0.25), (-0.117, 0, 0.026, 0.25)):
-            box((sx, 0.03, sz), '#23283a', head, (x * 0.15 + dx, y, 0.315 + dz), r=0.01)
-        box((0.025, 0.3, 0.03), '#23283a', head, (x * 0.335, -0.14, 0.34), r=0.01)
+        ring = empty('lens', head, (x * 0.092, -B - 0.022, 0.268))
+        for i in range(20):
+            a = i * 18
+            box((0.034, 0.016, 0.016), m, ring, (0.092 * math.cos(math.radians(a)), 0, 0.092 * math.sin(math.radians(a))), (0, 90 - a, 0), r=0.004)
+        box((0.016, 0.26, 0.016), m, head, (x * (A + 0.012), -0.12, 0.28), r=0.004)
+        box((0.08, 0.016, 0.016), m, head, (x * 0.222, -B - 0.012, 0.28), (0, 0, x * 18), r=0.004)
 
 
 @extra('mustache')
-def _mustache(b, head, torso, W):
+def _mustache(b, head, torso):
     c = b.spec['hair'][1]
     for x in (-1, 1):
-        box((0.17, 0.07, 0.075), c, head, (x * 0.08, -HEAD_D / 2 - 0.02, 0.205), (0, x * 16, 0), r=0.03)
+        box((0.12, 0.035, 0.045), c, head, (x * 0.055, -B - 0.012, 0.178), (0, x * 15, 0), r=0.014)
 
 
 @extra('beard')
-def _beard(b, head, torso, W):
+def _beard(b, head, torso):
     c = b.spec['hair'][1]
+    r = rng('beard', b.name)
+    for i in range(30):
+        az = -104 + 208 * i / 29
+        for z in (0.0, 0.06, 0.12, 0.18):
+            if z > 0.06 and abs(az) < 38:
+                continue
+            p = on_head(az, 90, 0.012)
+            box((0.075, 0.05, 0.09), shade(c, r.uniform(0.82, 1.12)), head, (p[0], p[1], z), (r.uniform(-12, 12), r.uniform(-12, 12), az), r=0.015)
     for x in (-1, 1):
-        box((0.1, 0.4, 0.27), c, head, (x * 0.31, -0.08, 0.13), r=0.045)
-    box((0.6, 0.12, 0.13), c, head, (0, -HEAD_D / 2 + 0.02, 0.0), r=0.05)
-    box((0.24, 0.06, 0.04), c, head, (0, -HEAD_D / 2 - 0.012, 0.212), r=0.018)
+        box((0.1, 0.03, 0.035), c, head, (x * 0.05, -B - 0.01, 0.185), (0, x * 12, 0), r=0.01)
 
 
 @extra('tophat')
-def _tophat(b, head, torso, W):
-    z = 0.02 + HEAD_H
-    tube(0.43, 0.05, '#23433f', head, (0, 0, z + 0.01), sides=8)
-    tube(0.27, 0.34, '#23433f', head, (0, 0, z + 0.19), top=0.3, sides=8)
-    tube(0.285, 0.075, '#ffd257', head, (0, 0, z + 0.07), sides=8)
+def _tophat(b, head, torso):
+    m = mat('#1d2624', 0.7)
+    tube(0.4, 0.035, m, head, (0, 0, 0.45), sides=32)
+    tube(0.265, 0.4, m, head, (0, 0, 0.65), top=0.275, sides=32)
+    tube(0.272, 0.07, '#d9a521', head, (0, 0, 0.505), sides=32)
 
 
 @extra('beanie')
-def _beanie(b, head, torso, W):
-    z = 0.02 + HEAD_H
-    box((0.74, 0.64, 0.23), '#2f7d8c', head, (0, 0.01, z + 0.02), r=0.1)
-    box((0.77, 0.67, 0.1), '#f2b632', head, (0, 0.01, z - 0.06), r=0.045)
+def _beanie(b, head, torso):
+    c = b.spec.get('cap', '#2f7d8c')
+    shell(mat(c, 0.95), head, lambda az: 0.36, 0.06)
+    for i in range(44):                                             # the ribbed edge
+        az = i * 360 / 44
+        box((0.042, 0.04, 0.11), shade(c, 0.8), head, on_head(az, 62, 0.066)[:2] + (0.39,), (0, 0, az), r=0.015)
+    ball(0.14, shade(c, 1.35), head, (0, 0, HEAD_H + 0.09))
 
 
 @extra('cap')
-def _cap(b, head, torso, W):
-    z = 0.02 + HEAD_H
+def _cap(b, head, torso):
     c = b.spec.get('cap', '#e0443e')
-    box((0.72, 0.62, 0.2), c, head, (0, 0.01, z + 0.02), r=0.09)
-    box((0.5, 0.3, 0.05), c, head, (0, -0.4, z - 0.04), (-8, 0, 0), r=0.022)
-
-
-@extra('kerchief')
-def _kerchief(b, head, torso, W):
-    z = 0.02 + HEAD_H
-    box((0.73, 0.5, 0.1), '#e2574c', head, (0, -0.03, z + 0.01), (6, 0, 0), r=0.045)
-    for x in (-0.2, 0, 0.2):
-        tube(0.028, 0.02, '#fff5e0', head, (x, -0.283, z + 0.035), (90, 0, 0))
+    shell(mat(c, 0.85), head, lambda az: 0.36, 0.045)
+    n = 18
+    edge = [(0.25 * math.cos(math.pi * i / n), -0.17 - 0.3 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    v = [(x, y, 0.385 - 0.25 * (abs(y) - 0.17) * 0.5) for x, y in edge] + [(x, y, 0.36 - 0.25 * (abs(y) - 0.17) * 0.5) for x, y in edge]
+    f = [tuple(range(n, -1, -1)), tuple(range(n + 1, 2 * n + 2))] + [(i, i + 1, i + n + 2, i + n + 1) for i in range(n)]
+    obj(_mesh('visor', v, f, False), mat(shade(c, 0.85), 0.85), head)
 
 
 @extra('sash')
-def _sash(b, head, torso, W):
-    box((0.12, 0.03, 0.72), '#e8b12c', torso, (0, -0.2, 0.28), (0, 43, 0), r=0.012)
-    tube(0.07, 0.03, '#d8453c', torso, (0.2 * W, -0.225, 0.1), (90, 0, 0), sides=10)
+def _sash(b, head, torso):
+    box((0.11, 0.012, 0.98), '#e8b12c', torso, (0, -U / 2 - 0.016, U), (0, 44, 0), r=0.004)
+    tube(0.06, 0.02, '#d8453c', torso, (0.2, -U / 2 - 0.03, 0.18), (90, 0, 0), sides=16)
 
 
 @extra('backpack')
-def _backpack(b, head, torso, W):
-    box((0.42, 0.2, 0.44), b.spec.get('backpack', '#d9483b'), torso, (0, 0.26, 0.3), r=0.07)
-    box((0.3, 0.08, 0.18), '#ffd257', torso, (0, 0.37, 0.22), r=0.03)
+def _backpack(b, head, torso):
+    c = b.spec.get('backpack', '#d9483b')
+    box((0.54, 0.22, 0.56), mat(c, 0.9), torso, (0, U / 2 + 0.11, 0.4), r=0.05)
+    box((0.4, 0.07, 0.24), shade(c, 0.8), torso, (0, U / 2 + 0.24, 0.28), r=0.025)
+    for x in (-0.26, 0.26):
+        box((0.07, 0.014, 0.6), shade(c, 0.8), torso, (x, -U / 2 - 0.012, 0.46), r=0.004)
+        box((0.07, U + 0.03, 0.014), shade(c, 0.8), torso, (x, 0, 2 * U + 0.004), r=0.004)

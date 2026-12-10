@@ -1,7 +1,7 @@
 """The world of the example: one character changed, one effect and the test shots."""
 from blocks import *
 
-character('rosa', extra=['kerchief', 'glasses'])           # a character that ships with the style, with one thing changed
+character('rosa', extra=['glasses'])           # a character that ships with the style, with one thing changed
 
 
 def bread_rain(w, t0, n=16):
@@ -23,8 +23,11 @@ def bread_rain(w, t0, n=16):
 @scene('test-cast')
 def test_cast(w):
     w.place('street')
-    people = [w.actor(n, ((i - 1.5) * 1.05, 0), face='happy') for i, n in enumerate(('nico', 'lola', 'beto', 'rosa'))]
-    w.cam(0, people, 'full')
+    names = ('nico', 'lola', 'beto', 'rosa', 'teo', 'maya', 'gus', 'ines')
+    people = [w.actor(n, ((i % 4 - 1.5) * 1.6, 1.5 * (i // 4)), face='happy') for i, n in enumerate(names)]
+    for i in range(4):
+        w.cam(0.5 * i, people[i], 'full', az=-20, hide=people[4:])
+        w.cam(2 + 0.5 * i, people[4 + i], 'full', az=-20, hide=people[:4])
 
 
 @scene('test-rain')

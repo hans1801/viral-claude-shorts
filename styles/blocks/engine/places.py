@@ -26,7 +26,7 @@ def prop(name):
 # ---------------------------------------------------------------------- light
 TIMES = {
     #          sky: horizon, middle, top                 sun: color, power, height, side    sky light
-    'day':    (('#d8f1ff', '#6cc5f5', '#2b86dd'), ('#fff0d2', 4.2, 48, -38), 0.85),
+    'day':    (('#c4e8ff', '#45adf5', '#1673dc'), ('#fff0d2', 4.2, 48, -38), 0.85),
     'sunset': (('#ffc36b', '#f58a6b', '#5d5aa8'), ('#ffb066', 4.0, 20, -58), 0.75),
     'night':  (('#4a6bb5', '#22397c', '#0d1842'), ('#a9c0ff', 1.9, 46, -40), 1.25),
 }
@@ -55,7 +55,18 @@ def light(time='day', power=1.0):
     nt.links.new(mx.outputs[0], bg.inputs['Strength'])
     nt.links.new(tc.outputs['Generated'], sep.inputs[0])
     nt.links.new(sep.outputs['Z'], ramp.inputs[0])
-    nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
+    if time == 'night':
+        nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
+    else:                                                           # soft clouds, flatter near the horizon
+        mp, tx, cl, over = N('ShaderNodeMapping'), N('ShaderNodeTexNoise'), N('ShaderNodeMapRange'), N('ShaderNodeMixRGB')
+        mp.inputs['Scale'].default_value = (1.0, 1.0, 3.2)
+        tx.inputs['Scale'].default_value, tx.inputs['Detail'].default_value, tx.inputs['Roughness'].default_value = 2.6, 8, 0.56
+        for i, v in enumerate((0.5, 0.72, 0.0, 0.9)):
+            cl.inputs[i + 1].default_value = v
+        over.inputs[2].default_value = rgb('#ffffff' if time == 'day' else '#ffd9a8')
+        for a, b in ((tc.outputs['Generated'], mp.inputs[0]), (mp.outputs[0], tx.inputs['Vector']), (tx.outputs[0], cl.inputs[0]), (cl.outputs[0], over.inputs[0]),
+                     (ramp.outputs['Color'], over.inputs[1]), (over.outputs[0], bg.inputs['Color'])):
+            nt.links.new(a, b)
     nt.links.new(bg.outputs[0], out.inputs[0])
     sun = bpy.data.lights.new('sun', 'SUN')
     sun.energy, sun.color, sun.angle = sp * power, rgb(sc)[:3], math.radians(3)
@@ -251,17 +262,13 @@ def _street(w, time='day'):
 
 
 def backdrop(time='day'):
-    """Hills and clouds far away, all around."""
+    """Hills far away, all around, and stars at night."""
     r = rng('hills')
-    green = {'day': '#6fb46a', 'sunset': '#8a7a5c', 'night': '#1d3a4a'}[time]
+    green = {'day': '#6fb46a', 'sunset': '#8a7a5c', 'night': '#3f6a94'}[time]
     for i in range(16):
         a = i / 16 * 2 * math.pi
         ball((r.uniform(20, 32), r.uniform(20, 32), r.uniform(7, 14)), mat(green, 0.95), at=(math.sin(a) * 48, math.cos(a) * 48, -1))
-    if time != 'night':
-        for i in range(9):
-            a = i / 9 * 2 * math.pi + 0.3
-            make('cloud', (math.sin(a) * 42, math.cos(a) * 42, r.uniform(13, 21)), yaw=-math.degrees(a), scale=r.uniform(1.1, 1.8))
-    else:
+    if time == 'night':
         for i in range(90):
             a, h = r.uniform(0, 6.28), r.uniform(0.25, 1.3)
             ball(r.uniform(0.12, 0.3), mat('#fff6d8', glow=2.0), at=(math.sin(a) * math.cos(h) * 70, math.cos(a) * math.cos(h) * 70, math.sin(h) * 70))

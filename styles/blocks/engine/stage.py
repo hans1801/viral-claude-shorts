@@ -15,7 +15,7 @@ SAFE = dict(left=80, right=1000, top=160, bottom=1600)      # the same zone as c
 CAPTION_Y, HEAD_Y = 335, 500                                # captions live above the heads: nothing is ever written over a person
 SENSOR = 24.0
 # size: (lens, how much of the person is seen from the top, where the bottom of that lands in the frame)
-SIZES = {'wide': (28, 1.0, 1180), 'full': (34, 1.0, 1540), 'medium': (42, 0.66, 1780), 'close': (50, 0.47, 1700), 'xclose': (58, 0.36, 1640)}
+SIZES = {'wide': (28, 1.0, 1180), 'full': (34, 1.0, 1540), 'medium': (42, 0.62, 1780), 'close': (50, 0.42, 1700), 'xclose': (58, 0.32, 1640)}
 
 
 def scene(name):
@@ -134,7 +134,7 @@ class World:
                 o = o(t)
             if isinstance(o, Actor):
                 (x, y), top = o.pos(t), o.top
-                half = {'wide': 0.62, 'full': 0.62, 'medium': 0.5, 'close': 0.43, 'xclose': 0.36}[s['size']] * o.size
+                half = {'wide': 0.8, 'full': 0.8, 'medium': 0.52, 'close': 0.36, 'xclose': 0.3}[s['size']] * o.size
                 low = top * (1 - part)
                 down = [a for a in o.acts if a[0] == 'fall' and a[1] + 0.2 <= t <= a[2]]
                 if down:                                       # somebody on the floor
@@ -282,7 +282,7 @@ class World:
             person = isinstance(a, Actor)
             if not person:
                 x, y, top = (*(a(t) if callable(a) else a), 2.0)[:3]
-            head = a.b.J['head'].matrix_world @ Vector((0, 0, 0.3)) if person else Vector((x, y, top * 0.8))
+            head = a.b.J['head'].matrix_world @ Vector((0, 0, 0.24)) if person else Vector((x, y, top * 0.8))
             name, size = (a.id, a.size) if person else ('what the camera looks at', 1.6)
             p = world_to_camera_view(sc, self.cam_o, head)
             x, y = p.x * W, (1 - p.y) * H
@@ -298,6 +298,6 @@ class World:
                 out.append('%s: hidden behind %s' % (name, o.name if o else '?'))
         for i, a in enumerate(self.actors):
             for b in self.actors[i + 1:]:
-                if abs(a.floor - b.floor) < 1 and math.dist(a.pos(t), b.pos(t)) < 0.42 * (a.size + b.size):
+                if abs(a.floor - b.floor) < 1 and a.touches(b, t):
                     out.append('%s and %s stand inside each other' % (a.id, b.id))
         return out
