@@ -18,7 +18,6 @@ videos/*/music.wav
 styles/flat2d/project/
 styles/3d/project/
 styles/2.5d_cartoon/project/
-styles/blocks/project/
 # the example ships only what Claude needs (scenes.json, visuals.ts, words.json, storyboard.png): its voice stays local
 videos/blue-sky/audio.*
 videos/blue-sky/analysis.*
@@ -48,4 +47,5 @@ videos/hello-blocks/
 # final videos go in GitHub releases, not in the repo
 videos/*/final.mp4
 videos/*/draft.mp4
+videos/*/drafts/
 .DS_Store

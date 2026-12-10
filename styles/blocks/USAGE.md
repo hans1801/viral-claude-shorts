@@ -28,11 +28,11 @@ node core/render.ts videos/<topic> --draft
 ```bash
 node core/preview.ts videos/<topic>
 ```
-3. **The user reviews the draft** in the preview (http://localhost:3005): the video, the storyboard and the numbered scenes. The page refreshes itself with each new draft. Every change the user asks for is made in a draft, never in the final.
+3. **The user reviews the draft:** it opens in their video player, with the number of each scene in the corner (the same as in the storyboard), so they can say "in 6, …". Run it once per draft, when yours is ready to show: each one is kept as `drafts/draft-1.mp4`, `draft-2.mp4`… Every change the user asks for is made in a new draft, never in the final.
 ```bash
 node core/render.ts videos/<topic> --approved
 ```
-4. **Final:** 1080x1920, in `final.mp4`, **only when the user says the draft is approved**. If a scene changed after the last draft, it refuses and asks for a new draft.
+4. **Final:** 1080x1920 and without numbers, in `final.mp4`, **only when the user says the draft is approved**. If a scene changed after the last draft, it refuses and asks for a new draft.
 
 Each scene is rendered on its own and kept. After a change, only the scenes it touches are rendered again: the scene's function, its words, or the pieces of the world it uses. Changing `engine/` renders everything again. Drafts and finals are kept apart, in `videos/<topic>/render/`.
 

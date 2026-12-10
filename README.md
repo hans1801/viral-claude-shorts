@@ -47,9 +47,9 @@ You install just one thing by hand: Claude Code. Everything else (Git, Node, ffm
 
 **2. Open Claude Code in any folder**, for example your Desktop. The project will be downloaded there.
 
-**3. Paste the setup prompt** of the style you want: copy the block in [prompts/setup-flat2d.md](prompts/setup-flat2d.md), [prompts/setup-3d.md](prompts/setup-3d.md), [prompts/setup-2.5d_cartoon.md](prompts/setup-2.5d_cartoon.md) or [prompts/setup-blocks.md](prompts/setup-blocks.md) (this one also installs Blender) and send it. Claude installs whatever is missing, downloads the project and makes you a basic test animation (no voice). It opens in a preview in your browser (http://localhost:3002 for Flat 2D, http://localhost:3003 for 3D, http://localhost:3004 for cartoon, http://localhost:3005 for blocks, or the one it tells you if that port is busy): when it plays, you're ready. It ends with a summary of what it did and how to get familiar with the project. If at some point it needs your computer's password, it tells you what to paste and where.
+**3. Paste the setup prompt** of the style you want: copy the block in [prompts/setup-flat2d.md](prompts/setup-flat2d.md), [prompts/setup-3d.md](prompts/setup-3d.md), [prompts/setup-2.5d_cartoon.md](prompts/setup-2.5d_cartoon.md) or [prompts/setup-blocks.md](prompts/setup-blocks.md) (this one also installs Blender) and send it. Claude installs whatever is missing, downloads the project and makes you a basic test animation (no voice). It opens in a preview in your browser (http://localhost:3002 for Flat 2D, http://localhost:3003 for 3D, http://localhost:3004 for cartoon, or the one it tells you if that port is busy); in blocks, the video opens in your player. When it plays, you're ready. It ends with a summary of what it did and how to get familiar with the project. If at some point it needs your computer's password, it tells you what to paste and where.
 
-**4. Make your video**: open a new chat in Claude Code in the `viral-claude-shorts` folder, drag the script's audio in and say what you want, for example *"anima este audio, la idea es explicar por qué el pan se pone duro"* (add *"en 3D"*, *"en 2.5D"* or *"con bloques"* for those styles). The project's `CLAUDE.md` tells Claude the whole process, and it does it in one go: it designs an art plan (every object, set and camera move), checks a storyboard itself and delivers `videos/<topic>/final.mp4` with the preview link and the storyboard, so you can ask for changes by panel number. In the blocks style you first get a draft in low quality, and the final is made when you approve it. Want more control (assets, colors, specific scenes)? Use the template in [prompts/production.md](prompts/production.md).
+**4. Make your video**: open a new chat in Claude Code in the `viral-claude-shorts` folder, drag the script's audio in and say what you want, for example *"anima este audio, la idea es explicar por qué el pan se pone duro"* (add *"en 3D"*, *"en 2.5D"* or *"con bloques"* for those styles). The project's `CLAUDE.md` tells Claude the whole process, and it does it in one go: it designs an art plan (every object, set and camera move), checks a storyboard itself and delivers `videos/<topic>/final.mp4` with the preview link and the storyboard, so you can ask for changes by panel number. In the blocks style you first get a draft in low quality with the number of each scene in the corner, and the final, without numbers, is made when you approve it. Want more control (assets, colors, specific scenes)? Use the template in [prompts/production.md](prompts/production.md).
 
 <details>
 <summary>Doing it by hand, without Claude Code</summary>
@@ -92,7 +92,7 @@ node core/storyboard.ts videos/my-topic
 node core/render.ts videos/my-topic
 ```
 
-To watch it moving with its audio: `node core/preview.ts videos/my-topic` opens http://localhost:3002 (3003 in 3D, 3004 in 2.5d_cartoon, 3005 in blocks), or reuses it if it's already open. It stays open in the background; `--stop` closes it.
+To watch it moving with its audio: `node core/preview.ts videos/my-topic` opens http://localhost:3002 (3003 in 3D, 3004 in 2.5d_cartoon), or reuses it if it's already open. It stays open in the background; `--stop` closes it. In blocks it opens the last draft (or the final) in your video player.
 
 Transcription assumes Spanish; for another language add `--language en` (or its code) to `transcribe.py`.
 
@@ -111,7 +111,7 @@ core/            transcribe, analyze, world (world test), scenes (contract), sco
 styles/          flat2d/ — adapter, engine, theme, library, INSTALL.md, USAGE.md
                  3d/ — adapter, engine, theme, library (simple pieces), detail (textures, fur, shared set), INSTALL.md, USAGE.md
                  2.5d_cartoon/ — the 3D engine plus src/ (drawn characters, ink, lens blur, grade, painted world), INSTALL.md, USAGE.md
-                 blocks/ — adapter, preview page, engine/ (Python for Blender: characters, places, camera, captions), INSTALL.md, USAGE.md
+                 blocks/ — adapter, engine/ (Python for Blender: characters, places, camera, captions), INSTALL.md, USAGE.md
 videos/<topic>/  audio.wav, plan.md, world.ts, world3d.ts, world-cartoon.ts or world_blocks.py, world.json, world.png, scenes.json, visuals.ts, visuals3d.ts, visuals-cartoon.ts or visuals_blocks.py, storyboard.png, final.mp4, report.md
                  blue-sky/, aviones/, detail-demo/ (simple + textured 3D, no voice), cartoon-demo/ (cartoon, no voice) and blocks-demo/ (blocks, no voice) are the examples; hello/, hello-3d/, hello-cartoon/ and hello-blocks/ are the setups' test animations (made on your computer)
 prompts/         setup-flat2d.md, setup-3d.md, setup-2.5d_cartoon.md, setup-blocks.md, production.md

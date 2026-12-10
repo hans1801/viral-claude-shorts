@@ -42,7 +42,7 @@ node core/render.ts videos/blocks-demo --draft
 ```bash
 node core/preview.ts videos/blocks-demo
 ```
-It opens http://localhost:3005 (or the next free port, and it says so).
+The draft opens in your video player, with the number of each scene in the corner.
 
 ## Common problems
 - **`Blender is not installed (or not found)`:** it's looked for in the usual folder of each system and in the PATH. If yours is somewhere else, put its full path in the `BLENDER` environment variable.

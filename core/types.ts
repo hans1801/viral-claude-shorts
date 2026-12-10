@@ -42,5 +42,5 @@ export interface Adapter {
   draft?(video: string): string | Promise<string>;                         // the silent MP4 in low quality: a style that has it is reviewed in drafts before the final
   texts?(video: string): boolean | null | Promise<boolean | null>;         // text check: true, false or null (not measured)
   preview?(video: string): Preview | Promise<Preview>;                     // live preview: reuse or start
-  stopPreview?(): void | Promise<void>;
+  stopPreview?(): void;
 }

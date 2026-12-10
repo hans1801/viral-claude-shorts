@@ -1,7 +1,7 @@
 // Blocks: block people in a 3D town, drawn by Blender in the background (its window never opens). Same interface as every other style:
 //   build(video): checks the video's Python files    frames(video, times, dir): one PNG per time (storyboard)
 //   video(video): the silent MP4 in 1080x1920        draft(video): the same in 540x960, to review before the final
-//   preview(video): a local page with the draft, the storyboard and the numbered scenes (server.ts)
+//   There is no live preview: the user watches the draft, with the number of each scene in the corner (core/preview.ts opens it)
 // Every scene is rendered on its own and kept in videos/<topic>/render/<draft|final>/ under a fingerprint of what it depends on
 // (its function, the pieces of the world it uses, its words and the engine), so a change only renders the scenes it touches.
 import { spawn, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Adapter, Plan, Scene, Words } from '../../core/types.ts';
 
-const HERE = import.meta.dirname, ENGINE = path.join(HERE, 'engine'), PROJ = path.join(HERE, 'project'), PORT = 3005;
+const HERE = import.meta.dirname, ENGINE = path.join(HERE, 'engine');
 const FONT = path.join(HERE, 'fonts', 'LilitaOne-Regular.ttf');
 const QUALITY = { draft: { width: 540, height: 960, samples: 8 }, final: { width: 1080, height: 1920, samples: 32 }, still: { width: 1080, height: 1920, samples: 12 } };
 type Quality = keyof typeof QUALITY;
@@ -95,7 +95,7 @@ function run(v: string, name: string, q: Quality, p: ReturnType<typeof plan>, sc
     });
   });
 }
-const ffmpeg = (args: string[]) => { const r = spawnSync('ffmpeg', ['-y', '-v', 'error', ...args], { encoding: 'utf8' }); if (r.status !== 0) throw new Error('ffmpeg failed:\n' + r.stderr); };
+const ffmpeg = (args: string[], cwd?: string) => { const r = spawnSync('ffmpeg', ['-y', '-v', 'error', ...args], { encoding: 'utf8', cwd }); if (r.status !== 0) throw new Error('ffmpeg failed:\n' + r.stderr); };
 const report = (found: string[]) => { for (const c of found) console.log('  check', c); if (!found.length) console.log('  checks ok: faces visible, nobody cut off or standing inside somebody'); };
 
 async function render(v: string, q: 'draft' | 'final'): Promise<string> {
@@ -129,17 +129,13 @@ async function render(v: string, q: 'draft' | 'final'): Promise<string> {
   report(clips.flatMap((c) => JSON.parse(read(c.out.replace(/\.mp4$/, '.json')) || '[]')));
   const list = path.join(dir, 'list.txt'), out = path.join(dir, 'silent.mp4');
   fs.writeFileSync(list, clips.map((c) => `file '${path.basename(c.out)}'`).join('\n'));
-  ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out]);
+  // the draft carries the number of each scene (the storyboard's), to ask for changes by number; the final never does.
+  // It's drawn here, over the finished scenes: moving or adding one doesn't render the others again
+  const number = clips.map((c, i) => `drawtext=fontfile=${path.basename(FONT)}:text=${i + 1}:x=20:y=20:fontsize=40:fontcolor=yellow:box=1:boxcolor=black@0.75:boxborderw=10:enable='between(n,${c.j.f0},${c.j.f0 + c.j.n - 1})'`);
+  ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...(q === 'draft' ? ['-vf', number.join(','), '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p'] : ['-c', 'copy']), out], path.dirname(FONT));
   if (q === 'draft') fs.writeFileSync(path.join(dir, 'seen.json'), JSON.stringify(clips.map((c) => c.print)));
   return out;
 }
-
-// ---- the preview page: server.ts, in the background, always showing the last video built (project/current.json)
-const STATE = path.join(PROJ, 'server.json');
-const alive = async (): Promise<number | null> => {
-  const s = JSON.parse(read(STATE) || 'null');
-  try { return s && (await (await fetch(`http://127.0.0.1:${s.port}/id`, { signal: AbortSignal.timeout(800) })).text()) === s.id ? s.port : null; } catch { return null; }
-};
 
 const adapter: Adapter = {
   engine: 'Blender (EEVEE)',
@@ -148,9 +144,7 @@ const adapter: Adapter = {
     if (!p.files.length) throw new Error('there is no world_blocks.py or visuals_blocks.py in ' + v);
     const missing = p.jobs.filter((j) => !p.all.some((x) => x.scene === j.id)).map((j) => j.id);
     if (missing.length) throw new Error(`these scenes have no @scene function: ${missing.join(', ')}`);
-    fs.mkdirSync(PROJ, { recursive: true });
-    const f = path.join(PROJ, 'current.json'); fs.writeFileSync(f, JSON.stringify({ video: v }));
-    return f;
+    return p.files[p.files.length - 1];
   },
   async frames(v, times, dir) {
     const p = plan(v), out = times.map((_, i) => path.join(dir, `p${String(i + 1).padStart(2, '0')}.png`));
@@ -160,24 +154,5 @@ const adapter: Adapter = {
   },
   video: (v) => render(v, 'final'),
   draft: (v) => render(v, 'draft'),
-  async preview(v) {
-    adapter.build(v);
-    const open = await alive();
-    if (open) return { url: `http://localhost:${open}`, started: false };
-    fs.rmSync(STATE, { force: true });
-    spawn(process.execPath, [path.join(HERE, 'server.ts'), String(PORT)], { detached: true, stdio: 'ignore' }).unref();
-    let port: number | null = null;
-    for (let i = 0; i < 40 && !port; i++) { await new Promise((r) => setTimeout(r, 150)); port = await alive(); }
-    if (!port) throw new Error('the preview did not start');
-    const url = `http://localhost:${port}`;
-    const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
-    if (!process.env.NO_OPEN) spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
-    return { url, started: true, note: port === PORT ? undefined : `port ${PORT} was busy (another program is using it), so the preview opened on ${port} instead` };
-  },
-  async stopPreview() {
-    const port = await alive();
-    if (port) await fetch(`http://127.0.0.1:${port}/stop`, { method: 'POST', headers: { 'x-blocks': JSON.parse(read(STATE)).id } }).catch(() => {});
-    fs.rmSync(STATE, { force: true });
-  },
 };
 export default adapter;

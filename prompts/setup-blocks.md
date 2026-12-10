@@ -1,6 +1,6 @@
 # Setup prompt: blocks (Blender)
 
-The only thing you install yourself is Claude Code. Open Claude Code in any folder (your Desktop, for example), paste this prompt once and Claude does the rest: it installs the programs, downloads the project, makes you a basic animation with block characters (no voice) as a test and opens it in a preview in your browser. When the preview plays, everything is ready, and Claude ends with a summary: what it installed, how to open your animation again and how to get familiar with the project.
+The only thing you install yourself is Claude Code. Open Claude Code in any folder (your Desktop, for example), paste this prompt once and Claude does the rest: it installs the programs, downloads the project, makes you a basic animation with block characters (no voice) as a test and opens it in your video player. When it plays, everything is ready, and Claude ends with a summary: what it installed, how to open your animation again and how to get familiar with the project.
 
 ---
 
@@ -23,17 +23,17 @@ I want to set up the blocks (Blender) style of the project https://github.com/ha
    - validate it with `node core/scenes.ts videos/hello-blocks`, fixing it until there are no errors;
    - make the storyboard with `node core/storyboard.ts videos/hello-blocks`, look at `videos/hello-blocks/storyboard.png` yourself, fix whatever looks wrong and show it to me;
    - make the draft with `node core/render.ts videos/hello-blocks --draft`. Don't make the final: this style makes it only when I approve a draft.
-6. Open the preview with `node core/preview.ts videos/hello-blocks`. It tries http://localhost:3005 first; if another program is using that port, it opens on the next free one and prints a note. Use the link it prints, and if it isn't 3005, tell me in one line why.
+6. Open it for me with `node core/preview.ts videos/hello-blocks`: the draft plays in my video player, with the number of each scene in the corner (only drafts have it). This style has no localhost preview. If it doesn't open by itself, give me the full path of the file it prints.
 7. If something fails, fix it without changing the style's technique and tell me what you changed.
 8. **Always** finish with this summary, even if something failed or you had to stop halfway (then start it with what's missing and the exact step to finish it). Write it in my language, for someone who has never programmed: short lines, no jargon, and every command in its own block so I can copy it.
    - **What got done:** each program (installed now or already there, one line each, with what it's for in a few words) and the full path of the project folder.
-   - **Your test animation:** the link the preview printed (normally http://localhost:3005). There I press play, or click a scene to jump to it. It stays open in the background even if I close this chat, and it always shows the last video built (with my videos I'll hear their audio there too). To close it, and to open it again another day, give me these two commands, and tell me they're run from inside the project folder (the `cd` to get there first, with the full path):
-     `node core/preview.ts videos/hello-blocks --stop` and `node core/preview.ts videos/hello-blocks`.
+   - **Your test animation:** the full path of the video that just opened. If it plays, everything works. It has no sound because it has no voice; my videos will have the voice, the music and the effects. To open it again another day, give me this command, and tell me it's run from inside the project folder (the `cd` to get there first, with the full path):
+     `node core/preview.ts videos/hello-blocks`.
    - **Get familiar (5 minutes):**
-     - watch the examples in the preview, one command each (the preview switches to that video): `node core/preview.ts videos/blocks-demo` (the blocks example: first make its draft with `node core/render.ts videos/blocks-demo --draft`);
+     - watch the example, with these two commands: `node core/render.ts videos/blocks-demo --draft` makes its draft and `node core/preview.ts videos/blocks-demo` opens it;
      - open `videos/blocks-demo/storyboard.png`: that's the storyboard, one picture per scene, that I get with each video so I can ask for changes by panel number;
      - the folder that matters is `videos/`: each video lives in its own folder (`videos/<topic>/`), my audio goes in and `final.mp4` comes out. I don't need to touch anything else;
-     - Claude makes the storyboard and a draft in low quality, with the audio, and gives me the preview link. I ask for changes by scene number and I get new drafts, fast. When I say it's approved, Claude makes `final.mp4` in full quality.
-   - **Next step:** have the script's audio ready (recorded or generated), open a NEW chat in Claude Code in the project folder, drag the audio in and say what I want, mentioning the style (for example "anima este audio con bloques en Blender, la idea es…"); the project already tells Claude the whole process. That chat will find the preview already open (or open it again if it's closed).
+     - Claude makes the storyboard and a draft in low quality, with the audio, and opens it. Each scene has its number in the corner: I ask for changes by number ("in 3, make him jump higher") and I get new drafts, fast. When I say it's approved, Claude makes `final.mp4` in full quality and without numbers.
+   - **Next step:** have the script's audio ready (recorded or generated), open a NEW chat in Claude Code in the project folder, drag the audio in and say what I want, mentioning the style (for example "anima este audio con bloques en Blender, la idea es…"); the project already tells Claude the whole process.
    - **If something breaks later:** open a chat in the project folder and say what I see, or paste this same setup prompt again: it only installs what's missing.
 ```
