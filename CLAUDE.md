@@ -17,7 +17,7 @@ Make it in one go: design and test the video's world first (`plan.md`, the world
 
 ## When they want a `blocks` video and have no audio yet
 
-"Quiero una animación tipo Roblox", "dame un guion para bloques", an idea in one line or the link of a viral short: don't just ask for the audio. Read `styles/blocks/SCRIPT.md` and help them with the script first: it has the formula of these stories. Propose ideas if they have none, write the script ready for the voice, and wait for the audio.
+"Quiero una animación tipo Roblox", "dame un guion para Roblox", "dame un guion para bloques", an idea in one line or the link of a viral short: don't just ask for the audio. Help them with the script first. **Reading `styles/blocks/SCRIPT.md` is mandatory before proposing ideas or writing any script for this style**, even if the request looks simple: it has the formula of these stories, and without it the script comes out generic. Propose ideas if they have none, write the script ready for the voice, and wait for the audio.
 
 ## If something is missing
 
