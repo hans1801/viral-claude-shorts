@@ -2,7 +2,7 @@
 
 ![example storyboard](../../videos/blocks-demo/storyboard.png)
 
-**Block people in a colorful 3D town.** Toy people made of six straight blocks, with painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a close camera that cuts often, and one big word at a time on top. Everything is built with code in Blender, so each video can add its own characters, things and places.
+**Block people in a colorful 3D town.** Toy people made of six straight blocks, with painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a wide camera that shows the whole body and the town, and one small word at a time in the middle. Everything is built with code in Blender, so each video can add its own characters, things and places.
 
 **Good for:** stories told in first person ("in this town nobody can…"), jokes, mysteries, everyday situations with a twist.
 
@@ -101,17 +101,20 @@ def park(w, time='day'):
 - **A wall** between the camera and the room disappears by itself if you add it with `w.wall(box(...), inside=(x, y))`.
 
 ### Camera
-`w.cam(t, on, size, az, el, push, turn, room, hide)`: a shot from `t` until the next one. It frames the subject on its own, below the captions, and follows it if it moves.
+`w.cam(t, on, size, az, el, push, turn, room, hide, glide)`: a shot from `t` until the next one. It frames the subject on its own and follows it if it moves.
 - **on:** an actor, a spot `(x, y, height)`, a function `t -> (x, y, height)`, or a list of them
-- **size:** `wide full medium close xclose`
+- **size:** `wide full medium close xclose`. `full` (the whole body, a bit from above) is the normal one; each size has its own lens and height (`el`)
+- **glide:** seconds. Instead of a cut, the camera travels from the last shot: from `wide` to `full`, or with somebody who walks
 - **az:** the side it looks from: 0 the front, 90 the right, -90 the left. To see the face of somebody who looks to the left, use a negative `az`
 - **push:** how much it moves in. **turn:** degrees it travels around. **room:** space above for a jump. **hide:** actors that aren't drawn in this shot (to look through somebody's eyes)
 
 ### Captions
-They come from the voice, word by word, above the heads: never write them by hand. The scene's `highlight` word is yellow. A video without a voice has no captions.
+They come from the voice, word by word, small and under the face: never write them by hand. The scene's `highlight` word is yellow. A video without a voice has no captions.
 
 ## What makes it work
-- **A cut every 1 to 2 seconds**, on the word that brings something new. Close shots for faces, `full` for actions.
+- **A cut every 1 to 2 seconds**, on the word that brings something new, or a `glide` while it's the same place.
+- **The whole body and the place, most of the time.** `wide` when a place or a crowd appears, `full` and `medium` for the story, and `close` or `xclose` only for a fright or the punchline, never two in a row.
+- **People in the background** doing what the story says. An empty town only when it has to be scary.
 - **The story is understood without sound.** Each action starts on its word.
 - **Stage it on a line:** two people talking stand 1.7 apart or more (they are 1.5 wide from shoulder to shoulder). With `az` between 20 and 45 you see faces and movement at once.
 - **Night:** give the important things their own light (`lamp`), or something that glows.

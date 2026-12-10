@@ -11,7 +11,7 @@ It's all code and it renders locally: no paid templates, no stock footage, nothi
 | [Flat 2D](styles/flat2d/USAGE.md) | [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML + SVG + GSAP) | flat, saturated vector: science, fun facts, explainers |
 | [3D](styles/3d/USAGE.md) | [HyperFrames](https://github.com/heygen-com/hyperframes) + [Three.js](https://threejs.org) | low-poly with textured heroes (fur, wood, soil): physics, machines, vehicles, animals, "how it works" with volume |
 | [2.5D cartoon](styles/2.5d_cartoon/USAGE.md) | the 3D engine + [postprocessing](https://github.com/pmndrs/postprocessing) | 2.5D: flat drawn characters in a painted 3D world, ink lines, day or golden hour, lens blur: stories with people (history, everyday situations, anecdotes) |
-| [Blocks](styles/blocks/USAGE.md) | [Blender](https://www.blender.org) in the background | block characters in a colorful 3D town, close camera, one big word at a time: stories in first person, jokes, mysteries |
+| [Blocks](styles/blocks/USAGE.md) | [Blender](https://www.blender.org) in the background | toy-block characters in a colorful 3D town, a camera that shows the whole body and the place, one word at a time: stories in first person, jokes, mysteries |
 
 More styles are coming.
 

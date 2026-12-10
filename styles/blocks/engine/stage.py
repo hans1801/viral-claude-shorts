@@ -12,10 +12,10 @@ from kit import clamp, empty, mat, mix, pop, smooth, text
 SCENES = {}
 W, H = 1080, 1920
 SAFE = dict(left=80, right=1000, top=160, bottom=1600)      # the same zone as core/style.ts
-CAPTION_Y, HEAD_Y = 335, 500                                # captions live above the heads: nothing is ever written over a person
+CAPTION_Y = {'close': 1440, 'xclose': 1440}                  # captions: small, at 1230 (the belly or the legs) and lower in close shots, under the chin
 SENSOR = 24.0
-# size: (lens, how much of the person is seen from the top, where the bottom of that lands in the frame)
-SIZES = {'wide': (28, 1.0, 1180), 'full': (34, 1.0, 1540), 'medium': (42, 0.62, 1780), 'close': (50, 0.42, 1700), 'xclose': (58, 0.32, 1640)}
+# size: (lens, how much of the person is seen from the top, where the top and the bottom of that land in the frame, how high the camera looks from)
+SIZES = {'wide': (22, 1.0, 640, 1260, 20), 'full': (26, 1.0, 540, 1480, 12), 'medium': (30, 0.8, 500, 1640, 8), 'close': (38, 0.5, 440, 1680, 4), 'xclose': (50, 0.36, 400, 1500, 2)}
 
 
 def scene(name):
@@ -107,16 +107,17 @@ class World:
             self.animate(fn)
 
     # ------------------------------------------------------------------ camera
-    def cam(self, t, on, size='medium', az=0, el=4, push=0.06, turn=0.0, follow=None, room=0.0, side=0.0, hide=()):
+    def cam(self, t, on, size='full', az=0, el=None, push=0.1, turn=5.0, follow=None, room=0.0, side=0.0, hide=(), glide=0.0):
         """A shot that starts at t and lasts until the next one.
         on: who or what it frames: an actor, a place (x, y, height), a function t -> (x, y, height), or a list of them.   size: wide, full, medium, close, xclose
-        az: the side it looks from (0 = front, 90 = from the right of the set)   el: how high   push: how much it moves in (- = out)
+        az: the side it looks from (0 = front, 90 = from the right of the set)   el: how high (each size has its own)   push: how much it moves in (- = out)
         turn: degrees it travels around   room: extra space above (for a jump)   side: moves the subject sideways in the frame, -1 .. 1
-        hide: actors that aren't drawn in this shot (to see through somebody's eyes, hide them)"""
+        hide: actors that aren't drawn in this shot (to see through somebody's eyes, hide them)
+        glide: instead of a cut, the camera travels here from the last shot in this many seconds"""
         if size not in SIZES:
             raise ValueError('there is no size %r (there are: %s)' % (size, ', '.join(SIZES)))
         on = list(on) if isinstance(on, list) else [on]
-        self.shots.append(dict(t=t, on=on, size=size, az=az, el=el, push=push, turn=turn, follow=follow, room=room, side=side, hide=list(hide)))
+        self.shots.append(dict(t=t, on=on, size=size, az=az, el=SIZES[size][4] if el is None else el, push=push, turn=turn, follow=follow, room=room, side=side, hide=list(hide), glide=glide))
         self.shots.sort(key=lambda s: s['t'])
 
     def shake(self, t, amount=1.0):
@@ -125,7 +126,7 @@ class World:
 
     def _subject(self, s, t):
         """The box to frame: center, width across the frame and height."""
-        lens, part, bottom = SIZES[s['size']]
+        part = SIZES[s['size']][1]
         az = math.radians(s['az'])
         right = (math.cos(az), math.sin(az))
         tops, lows, us, vs = [], [], [], []
@@ -159,6 +160,16 @@ class World:
             raise ValueError('scene %s has no camera: add w.cam(0, actor)' % self.scene['id'])
         i = max([0] + [k for k, s in enumerate(self.shots) if s['t'] <= t + 1e-4])
         s = self.shots[i]
+        pos, tgt, lens = self._view(i, t)
+        o = self.cam_o
+        o.location = pos
+        o.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
+        o.data.lens = lens
+        return s
+
+    def _view(self, i, t):
+        """Where the camera of shot i is at t, where it looks and its lens."""
+        s = self.shots[i]
         t1 = self.shots[i + 1]['t'] if i + 1 < len(self.shots) else self.end
         u = clamp((t - s['t']) / max(0.1, t1 - s['t']))
         # the size of the shot is the same from start to end; the camera travels with whoever moves
@@ -178,14 +189,14 @@ class World:
         else:
             near = [self._subject(s, clamp(t + d, s['t'], t1))[0] for d in (-0.2, -0.1, 0, 0.1, 0.2)]
             c = (sum(p[0] for p in near) / 5, sum(p[1] for p in near) / 5)
-        lens, part, bottom = SIZES[s['size']]
-        first = HEAD_Y if s['size'] != 'wide' else 660
+        lens, part, first, bottom, _ = SIZES[s['size']]
         tall = bottom - first
         ppu = min(tall / (top - low), (SAFE['right'] - SAFE['left']) / wide)      # pixels per unit at the subject
         dist = lens / SENSOR * H / ppu
-        dist *= 1 + s['push'] * (1 - smooth(u)) + 0.05 * math.exp(-(t - s['t']) * 9)
+        # it opens moving, slows down and never stops
+        dist *= 1 + s['push'] * (1 - u) + (0 if s['glide'] else 0.09 * math.exp(-(t - s['t']) * 6))
         az, el = math.radians(s['az'] + s['turn'] * (u - 0.5)), math.radians(s['el'])
-        # heads go right under the captions; a group (small, because it's wide) sits lower, around the middle of the frame
+        # a group (small, because it's wide) sits around the middle of the frame
         head = first + 0.5 * (tall - (top - low) * ppu)
         mid = top - (H / 2 - head) / ppu
         tgt = Vector((c[0], c[1], mid))
@@ -200,20 +211,21 @@ class World:
                 jolt += Vector((math.sin((t - t0) * 71) * k, 0, math.cos((t - t0) * 83) * k))
         rgt = Vector((math.cos(az), math.sin(az), 0))
         pos += sway + jolt
-        aim = tgt - pos + jolt * 0.4
-        o = self.cam_o
-        o.location = pos - rgt * (s['side'] * 250 / ppu)
-        o.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler()
-        o.data.lens = lens
-        return s
+        slide = rgt * (s['side'] * 250 / ppu)
+        pos, tgt = pos - slide, tgt - slide + jolt * 0.4
+        if s['glide'] and i and t < s['t'] + s['glide']:
+            a, b, c = self._view(i - 1, t)
+            k = smooth((t - s['t']) / s['glide'])
+            pos, tgt, lens = a.lerp(pos, k), b.lerp(tgt, k), mix(c, lens, k)
+        return pos, tgt, lens
 
-    # ------------------------------------------------------------------ captions: one word at a time (tiny words join the next one)
+    # ------------------------------------------------------------------ captions: one word at a time, small, in the middle (tiny words join the next one)
     def captions(self, words, strong=()):
         plain = lambda s: ''.join(c for c in s.lower() if c.isalnum())
         strong = {plain(x) for x in strong}
         groups = []
         for w in words:
-            shown = w['w'].strip('.,;:…«»"“”()—-').upper()
+            shown = w['w'].strip('.,;:…«»"“”()—-')
             if not shown:
                 continue
             g = groups[-1] if groups else None
@@ -233,14 +245,14 @@ class World:
                 o.visible_shadow = False
                 o.visible_diffuse = o.visible_glossy = False
             width = max(0.2, face.dimensions.x)
-            self.caps.append((max(0, g['t0'] - 0.03), min(nxt - 0.03, g['t1'] + 0.35), rig, min(215, 860 / width)))
+            self.caps.append((max(0, g['t0'] - 0.03), min(nxt - 0.03, g['t1'] + 0.35), rig, min(128, 860 / width)))
 
-    def _captions(self, t):
-        d, lens = 0.1, self.cam_o.data.lens
+    def _captions(self, t, s):
+        d, lens, y = 0.1, self.cam_o.data.lens, CAPTION_Y.get(s['size'], 1230)
         px = d * SENSOR / lens / H
         for t0, t1, rig, size in self.caps:
             on = t0 <= t < t1
-            rig.location = (0, (H / 2 - CAPTION_Y) * px, -d)
+            rig.location = (0, (H / 2 - y) * px, -d)
             rig.scale = ((size * px * mix(0.72, 1, pop((t - t0) / 0.13, 2.2)),) * 2 + (1,)) if on else (0, 0, 0)
 
     # ------------------------------------------------------------------ the whole scene at one moment
@@ -255,7 +267,7 @@ class World:
         eye = self.cam_o.location
         for o, (ix, iy) in self.walls:
             o.hide_render = o.hide_viewport = (eye.x - o.location.x) * ix + (eye.y - o.location.y) * iy < 0.25
-        self._captions(t)
+        self._captions(t, s)
         return s
 
     def measure(self):
@@ -288,6 +300,11 @@ class World:
             x, y = p.x * W, (1 - p.y) * H
             if not SAFE['left'] - 20 < x < SAFE['right'] + 20 or not SAFE['top'] < y < SAFE['bottom']:
                 out.append('%s: the head is out of the safe zone (x %d, y %d)' % (name, x, y))
+            if person and self.caps:
+                up = world_to_camera_view(sc, self.cam_o, a.b.J['head'].matrix_world @ Vector((0, 0, 0.0)))
+                line = CAPTION_Y.get(s['size'], 1230)
+                if y < line + 40 and (1 - up.y) * H > line - 40:
+                    out.append('%s: the caption covers the face' % name)
             d = head - eye
             hit, loc, n, i, o, m = sc.ray_cast(dg, eye + d.normalized() * 0.2, d.normalized(), distance=d.length)
             while o is not None and o.name.startswith('text'):
