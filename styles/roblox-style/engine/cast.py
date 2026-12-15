@@ -2,7 +2,7 @@
 
     character('nico', skin='#d99a6c', hair=('messy', '#3a2219'), top=('hoodie', '#f58a1f', '#fff1cf'), legs='#34568f', shoes='#e9e6e0')
 
-Six straight blocks (head, torso, two arms, two legs) that only turn at the neck, the shoulders and the hips. The clothes are
+Blocks (head, torso, arms and legs in two pieces, mitten hands, shoes) that turn at the neck, shoulders, elbows, hips and knees. The clothes are
 painted on the blocks and the face is a simple drawing. Everything is generated: no files, no borrowed clothes, hair or faces.
 """
 import math
@@ -15,6 +15,9 @@ CAST = {}
 U = 0.38                                             # the side of an arm or a leg: everything is measured with it
 HIP = 2 * U                                          # how high the hips are: the legs are one piece
 ARM = 1.5 * U                                        # from the shoulder to the hand
+ELBOW = 0.6 * U                                      # from the shoulder to the elbow
+KNEE = U                                             # from the hip to the knee
+HAND = 0.34 * U                                      # how long the hand is
 A, B, C = 0.255, 0.24, 0.24                          # half the width, depth and height of the head
 HEAD_W, HEAD_D, HEAD_H = 2 * A, 2 * B, 2 * C
 
@@ -151,6 +154,34 @@ def line(front, side, back):
     return at
 
 
+def band_at(bands, high, z):
+    """The color of painted bands at the height z from the bottom of the block."""
+    now = bands[0][1]
+    for pos, c, _ in sorted(bands):
+        if pos * high <= z + 1e-6:
+            now = c
+    return now
+
+
+def cut(bands, high, z0, z1):
+    """The bands of the piece between the heights z0 and z1 (from the bottom) of a block this high."""
+    first = [b for b in sorted(bands) if b[0] * high <= z0 + 1e-6][-1:] or sorted(bands)[:1]
+    return [(0.0, first[0][1], first[0][2])] + [((p * high - z0) / (z1 - z0), c, k) for p, c, k in sorted(bands) if z0 < p * high < z1]
+
+
+def limb(bands, high, top, z_top, z_joint, joint, z_end):
+    """An arm or a leg in two blocks that turn at a joint (elbow or knee), with a ball inside that fills the gap when it bends.
+    top: the shoulder or hip; z_top and z_joint are heights on it; z_end is the far end, on the joint. bands: painted over the whole limb."""
+    lap = 0.12 * U                                                    # each block goes a bit past the joint
+    bottom = z_joint + z_end                                          # the far end, on the shoulder or hip
+    h = lambda z: z - (z_top - high)                                  # height from the bottom of the whole limb
+    a0, a1 = z_joint - lap, z_top
+    box((U - 0.006, U - 0.004, a1 - a0), paint(cut(bands, high, h(a0), h(a1)), a1 - a0), top, (0, 0, (a0 + a1) / 2), r=0.03)
+    b0, b1 = bottom, z_joint + lap
+    box((U - 0.008, U - 0.006, b1 - b0), paint(cut(bands, high, h(b0), h(b1)), b1 - b0), joint, (0, 0, (b0 + b1) / 2 - z_joint), r=0.03)
+    ball(U - 0.016, mat(shade(band_at(bands, high, h(z_joint)), 0.9), 0.85), joint)
+
+
 class Body:
     """The objects of one character. Actor (actor.py) moves the joints in J and calls face()."""
 
@@ -172,14 +203,20 @@ class Body:
             leg.append((0.8, c1, 1))
         for side, k in ((1, 'l'), (-1, 'r')):                      # facing -Y, the character's left hand is at +X
             hip = J['hip_' + k] = empty('hip', J['hips'], (side * U / 2, 0, 0))
-            box((U - 0.006, U - 0.004, HIP), paint(leg, HIP), hip, (0, 0, -HIP / 2), r=0.02)
+            knee = J['kn_' + k] = empty('knee', hip, (0, 0, -KNEE))
+            limb(leg, HIP, hip, 0, -KNEE, knee, -(HIP - KNEE))
             f = -U / 2 - 0.002
-            flat(oval(0.27, 0.15, a0=0, a1=180), sole, hip, (0, f, -HIP + 0.045))                       # the toe of the shoe
-            for i in range(2):
-                flat([(-0.07, 0), (0.07, 0), (0.07, 0.013), (-0.07, 0.013)], sole, hip, (0, f - 0.001, -HIP + 0.128 + i * 0.022))
             if not bare and kind not in ('suit', 'overall'):                                              # seam and pocket of the trousers
-                flat([(-0.004, 0), (0.004, 0), (0.004, 0.5), (-0.004, 0.5)], shade(legs, 1.35), hip, (side * 0.165, f, -0.53))
+                flat([(-0.004, 0), (0.004, 0), (0.004, 0.27), (-0.004, 0.27)], shade(legs, 1.35), hip, (side * 0.165, f, -0.33))
                 flat(arc(0.13, 0.05, 0.009), shade(legs, 1.35), hip, (side * 0.11, f, -0.1), (0, side * 24, 0))
+            # the shoe: a block a bit longer than the leg, so the toes stick out in front
+            low, sy, sz = -(HIP - KNEE), U + 0.07, 0.165
+            box((U + 0.012, sy, sz), mat(shoes, 0.7), knee, (0, -0.035, low + sz / 2), r=0.045)
+            box((U + 0.02, sy + 0.01, 0.045), mat(sole, 0.7), knee, (0, -0.035, low + 0.0225), r=0.018)
+            f = -0.035 - sy / 2 - 0.006
+            flat(oval(0.26, 0.12, a0=0, a1=180), sole, knee, (0, f, low + 0.045))                       # the toe cap
+            for i in range(2):
+                flat([(-0.07, 0), (0.07, 0), (0.07, 0.013), (-0.07, 0.013)], sole, knee, (0, f + 0.012, low + 0.1 + i * 0.024))
         t = J['waist'] = empty('waist', J['hips'], (0, 0, 0))
         self._clothes(t, kind, c1, c2, skin, legs)
         sleeve = c2 if kind == 'jacket' else c1
@@ -191,8 +228,18 @@ class Body:
             arm += [(0.66, c2, 1), (0.77, sleeve, 1), (0.88, c2, 1)]
         for side, k in ((1, 'l'), (-1, 'r')):
             sh = J['sh_' + k] = empty('shoulder', t, (side * 1.5 * U, 0, 1.5 * U))
-            box((U - 0.006, U - 0.004, 2 * U), paint(arm, 2 * U), sh, (0, 0, -U / 2), r=0.02)
-            J['hand_' + k] = empty('hand', sh, (0, 0, -ARM))
+            el = J['el_' + k] = empty('elbow', sh, (0, 0, -ELBOW))
+            el.rotation_mode = 'QUATERNION'                           # actor.py sets it: the bend, then turned around the upper arm
+            hand = HAND + 0.02                                       # the sleeve ends where the hand starts
+            limb(arm, 2 * U, sh, U / 2, -ELBOW, el, -(ARM - ELBOW) + hand)
+            cuff = band_at(arm, 2 * U, hand)
+            if cuff != skin:
+                box((U + 0.014, U + 0.012, 0.075), mat(shade(cuff, 0.82), 0.9), el, (0, 0, -(ARM - ELBOW) + hand + 0.03), r=0.025)
+            # the hand: a rounded mitten with a thumb on the inside
+            m = mat(skin, 0.6)
+            box((U * 0.84, U * 0.8, HAND), m, el, (0, 0, -(ARM - ELBOW) + HAND / 2), r=0.05)
+            box((0.085, 0.1, 0.13), m, el, (-side * U * 0.42, -0.05, -(ARM - ELBOW) + HAND * 0.62), (0, side * 18, 0), r=0.035)
+            J['hand_' + k] = empty('hand', el, (0, 0, -(ARM - ELBOW)))
         h = J['head'] = empty('head', t, (0, 0, 2 * U))
         shell(mat(skin, 0.6), h, lambda az: -1, rings=26, name='head')
         self._hair(h, *s['hair'])
@@ -214,7 +261,7 @@ class Body:
             y[0] -= 0.0007
             return flat(pts, mat(c, 0.85), t, (x, y[0], z), (0, turn, 0))
         rect = lambda p, q: [(-p / 2, -q / 2), (p / 2, -q / 2), (p / 2, q / 2), (-p / 2, q / 2)]
-        torso = lambda bands: box((w, U, h), paint(bands, h), t, (0, 0, h / 2), r=0.02)
+        torso = lambda bands: box((w, U, h), paint(bands, h), t, (0, 0, h / 2), r=0.04)
         dark, lite = shade(a, 0.72), shade(a, 1.14)
         neck = lambda c=skin, d=0.15: draw(oval(0.3, d, a0=180, a1=360), c, 0, h - 0.012)
         if kind == 'hoodie':
