@@ -13,6 +13,11 @@ ZERO = dict(z=0.0, lean=0.0, roll=0.0, spin=0.0, sq=1.0, hip_l=0.0, hip_r=0.0, o
             nod=0.0, hyaw=0.0, hroll=0.0, lift=0.0)
 
 
+def blend(a, b, k):
+    """Two poses with the same joints, k of the way from a to b."""
+    return {j: mix(a[j], b[j], k) for j in a}
+
+
 def angle_to(a, b):
     """The yaw that looks from a to b."""
     return math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1])))
@@ -58,6 +63,10 @@ class Actor:
     def run(self, to, t=0.0, dur=None, yaw=None, panic=False):
         """Runs. panic: with the arms up in the air."""
         return self._go('panic' if panic else 'run', to, t, dur, 4.4 * self.size, yaw)
+
+    def sneak(self, to, t=0.0, dur=None, yaw=None):
+        """Walks on tiptoe, slowly, with the hands up in front: hiding, spying, a surprise."""
+        return self._go('sneak', to, t, dur, 0.9 * self.size, yaw)
 
     def turn(self, yaw, t=0.0, dur=0.25):
         self.turns.append((t, dur, float(yaw)))
@@ -134,6 +143,64 @@ class Actor:
     def facepalm(self, t, dur=1.3):
         return self._act('facepalm', t, dur)
 
+    def nod(self, t, dur=0.9):
+        """Says yes with the head."""
+        return self._act('nod', t, dur)
+
+    def no(self, t, dur=0.9):
+        """Says no with the head."""
+        return self._act('no', t, dur)
+
+    def bow(self, t, dur=1.2):
+        """Bends forward: thanks, sorry, hello."""
+        return self._act('bow', t, dur)
+
+    def look_around(self, t, dur=2.0):
+        """Turns the head from one side to the other, looking for something."""
+        return self._act('look_around', t, dur)
+
+    def cross(self, t, dur=2.0, away=0.0):
+        """Crosses the arms, chin up. away: degrees the head turns away (-40 .. 40), for 'hmph'."""
+        return self._act('cross', t, dur, away=away)
+
+    def clap(self, t, dur=1.4):
+        return self._act('clap', t, dur)
+
+    def hug(self, t, dur=2.0):
+        """Arms open in front, as if hugging. Put the other one 0.9 in front of it, facing it."""
+        return self._act('hug', t, dur)
+
+    def push(self, t, dur=0.9):
+        """Pushes with both hands. t is the moment the hands hit."""
+        return self._act('push', t - 0.25, dur + 0.25)
+
+    def pull(self, t, dur=1.6):
+        """Pulls something in front with both hands (a rope, a door, a backpack): leans back and tugs."""
+        return self._act('pull', t, dur)
+
+    def grab(self, t, dur=0.9, hand='r'):
+        """Bends down and picks something up. To take a prop, hold it from t + dur / 2."""
+        return self._act('grab', t, dur, hand=hand)
+
+    def kick(self, t, dur=0.8, leg='r'):
+        """Kicks forward. t is the moment the foot hits."""
+        return self._act('kick', t - 0.3, dur + 0.3, leg=leg)
+
+    def stomp(self, t, dur=1.2):
+        """A tantrum: stamps its feet with the fists down."""
+        return self._act('stomp', t, dur)
+
+    def cry(self, t, dur=2.0):
+        """Hides the face in its hands and sobs (with face('sad'))."""
+        return self._act('cry', t, dur)
+
+    def laugh(self, t, dur=1.6):
+        """Laughs with the whole body: leans back, hands on the belly (with face('laugh'))."""
+        return self._act('laugh', t, dur)
+
+    def dance(self, t, dur=2.4):
+        return self._act('dance', t, dur)
+
     def sit(self, t=0.0, dur=99.0, high=0.5):
         """Sits on something this high."""
         return self._act('sit', t, dur, high=high / self.size)
@@ -202,6 +269,11 @@ class Actor:
             if gait == 'walk':
                 s = math.sin(q / 1.55 * 2 * math.pi)
                 g.update(hip_l=33 * s, hip_r=-33 * s, sh_l=-34 * s, sh_r=34 * s, wyaw=-4 * s, hyaw=3 * s, wroll=1.5 * s, lean=2 * way)
+            elif gait == 'sneak':
+                f = q / 1.0 * 2 * math.pi
+                s, k = math.sin(f), math.cos(f)
+                g.update(hip_l=17 * s, hip_r=-17 * s, sh_l=58 + 7 * s, sh_r=58 - 7 * s, wing_l=16, wing_r=16, tw_l=-16, tw_r=16,
+                         wyaw=-4 * s, wroll=2 * s, lean=12, nod=-5, lift=0.05 + 0.035 * abs(k))
             else:
                 f = q / 2.3 * 2 * math.pi
                 s, k = math.sin(f), math.cos(f)
@@ -237,6 +309,56 @@ class Actor:
             hop = max(0.0, math.sin(clamp(u / 0.34) * math.pi))
             k = math.sin(u * 46) * clamp(u / 0.3)
             return on, {'sh_l': 24 + 3 * k, 'sh_r': 24 - 3 * k, 'wing_l': 52, 'wing_r': 52, 'wst': -9, 'nod': 6, 'hip_l': 12, 'hip_r': -10, 'lift': 0.14 * hop, 'wroll': 1.4 * k}
+        d = t1 - t0
+        if name == 'nod':
+            return on, {'nod+': 20 * max(0.0, math.sin(u * 14))}
+        if name == 'no':
+            return on, {'hyaw+': 26 * math.sin(u * 13), 'nod': 3}
+        if name == 'bow':
+            return on, {'lean': 38, 'nod': 12, 'sh_l': 4, 'sh_r': 4, 'wing_l': 0, 'wing_r': 0}
+        if name == 'look_around':
+            return on, {'hyaw+': 44 * math.sin(2 * math.pi * u / max(d, 0.8)), 'nod': -4}
+        if name == 'cross':
+            a = o['away']
+            return on, {'sh_l': 74, 'sh_r': 80, 'wing_l': 0, 'wing_r': 0, 'tw_l': -62, 'tw_r': 62, 'nod': -9, 'hyaw': a,
+                        'hroll': 5 if a >= 0 else -5, 'wst': -3}
+        if name == 'clap':
+            c = 22 + 20 * abs(math.sin(u * 9))
+            return on, {'sh_l': 82, 'sh_r': 82, 'wing_l': 0, 'wing_r': 0, 'tw_l': -c, 'tw_r': c, 'nod': -4}
+        if name == 'hug':
+            return on, {'sh_l': 86, 'sh_r': 86, 'wing_l': 0, 'wing_r': 0, 'tw_l': -30, 'tw_r': 30, 'lean': 6, 'hroll': 6,
+                        'wyaw+': 4 * math.sin(u * 3)}
+        if name == 'push':
+            k = smooth((u - 0.15) / 0.12)
+            return on, blend(dict(sh_l=30, sh_r=30, wing_l=0, wing_r=0, tw_l=-6, tw_r=6, lean=-5, hip_l=0, hip_r=0),
+                             dict(sh_l=92, sh_r=92, wing_l=0, wing_r=0, tw_l=-8, tw_r=8, lean=16, hip_l=22, hip_r=-8), k)
+        if name == 'pull':
+            s = math.sin(u * 9)
+            return on, {'sh_l': 78, 'sh_r': 78, 'wing_l': 0, 'wing_r': 0, 'tw_l': -14, 'tw_r': 14, 'lean': -14, 'hip_l': 20, 'hip_r': -6,
+                        'lean+': 5 * s, 'sh_l+': 4 * s, 'sh_r+': 4 * s}
+        if name == 'grab':
+            b = math.sin(math.pi * clamp(u / d))
+            return on, {'lean': 34 * b, 'nod': 8 * b, 'sh_' + h: 40 * b, 'wing_' + h: 0}
+        if name == 'kick':
+            l, other = o['leg'], 'r' if o['leg'] == 'l' else 'l'
+            k = smooth((u - 0.2) / 0.1)
+            return on, blend({'hip_' + l: -28, 'hip_' + other: 0, 'lean': 5, 'sh_' + l: 24, 'sh_' + other: -16, 'wing_l': 2, 'wing_r': 2},
+                             {'hip_' + l: 75, 'hip_' + other: 0, 'lean': -12, 'sh_' + l: -20, 'sh_' + other: 34, 'wing_l': 30, 'wing_r': 30}, k)
+        if name == 'stomp':
+            s = math.sin(u * 2 * math.pi * 2.4)
+            return on, {'hip_l': 32 * max(0.0, s), 'hip_r': 32 * max(0.0, -s), 'sh_l': -14, 'sh_r': -14, 'wing_l': 14, 'wing_r': 14,
+                        'lean': 6, 'nod': 8, 'wroll+': 3 * s, 'hroll+': -4 * s}
+        if name == 'cry':
+            return on, {'sh_l': 132, 'sh_r': 132, 'wing_l': 0, 'wing_r': 0, 'tw_l': -40, 'tw_r': 40, 'nod': 18, 'lean': 8,
+                        'lift': 0.015 * abs(math.sin(u * 8)), 'wst+': 3 * math.sin(u * 16)}
+        if name == 'laugh':
+            s = math.sin(u * 15)
+            return on, {'sh_l': 28, 'sh_r': 28, 'wing_l': 0, 'wing_r': 0, 'tw_l': -55, 'tw_r': 55, 'lean': -9, 'nod': -14,
+                        'lift': 0.035 * abs(s), 'wst+': 3 * s}
+        if name == 'dance':
+            s, c = math.sin(u * 2 * math.pi * 1.8), math.cos(u * 2 * math.pi * 1.8)
+            return on, {'sh_l': 95 + 65 * s, 'sh_r': 95 - 65 * s, 'wing_l': 28, 'wing_r': 28, 'wroll': 7 * s, 'hroll': -9 * s,
+                        'lift': 0.05 * abs(c), 'hip_l': 14 * max(0.0, s), 'hip_r': 14 * max(0.0, -s), 'wyaw': 10 * s}
         if name == 'pose':
             return on, o['joints']
         if name == 'sit':

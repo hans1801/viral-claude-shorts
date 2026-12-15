@@ -70,7 +70,12 @@ def jump(w):
 | `face(name, t)` | `calm happy laugh sly surprise scared worried sad angry bored sleepy` |
 | `talk(t0, t1)`, `blink(t, dur)`, `stare(t0, t1)` | moves the mouth, closes the eyes, doesn't blink |
 | `jump(t, high, times)`, `fall(t, side)`, `sit(t, dur, high)` | whole body |
+| `sneak(to, t, dur, yaw)` | walks on tiptoe, hands up in front: hiding, spying |
 | `wave point scare cheer shrug think facepalm` | `(t, dur)`; `point` also takes `yaw` and `up` |
+| `nod no bow look_around clap hug pull stomp cry laugh dance` | `(t, dur)`: yes and no with the head, thanks or sorry, searching, applause, a hug (the other one 0.9 in front), tugging, a tantrum, sobbing into the hands, laughing with the whole body, dancing |
+| `cross(t, dur, away)` | arms crossed, chin up; `away` turns the head aside (about 30, for "hmph") |
+| `push(t, dur)`, `kick(t, dur, leg)` | here `t` is the moment of the hit: the wind-up comes before |
+| `grab(t, dur, hand)` | bends down and picks something up: `hold` the prop from `t + dur / 2` |
 | `hold(thing, t, dur, hands)` | holds a prop in `'both'` hands, `'l'` or `'r'` |
 | `pose(t, dur, **joints)` | your own pose (the joints are `ZERO` in `engine/actor.py`). Arms and legs are one piece: they don't bend |
 
@@ -153,6 +158,7 @@ They come from the voice, word by word, small and under the face: never write th
 ## What makes it work
 - **A cut every 1 to 2 seconds**, on the word that brings something new, or a `glide` while it's the same place.
 - **The whole body and the place, most of the time.** `wide` when a place or a crowd appears, `full` and `medium` for the story, and `close` or `xclose` only for a fright or the punchline, never two in a row.
+- **The body tells it, not only the face.** Each scene's key word gets a movement (a nod, a push, a stomp…), and whoever listens reacts. A face change alone reads as standing still.
 - **People in the background** doing what the story says. An empty town only when it has to be scary.
 - **The story is understood without sound.** Each action starts on its word.
 - **Stage it on a line:** two people talking stand 1.7 apart or more (they are 1.5 wide from shoulder to shoulder). With `az` between 20 and 45 you see faces and movement at once.
