@@ -2,7 +2,7 @@
 
 ![example storyboard](../../videos/roblox-demo/storyboard.png)
 
-**Block people in a colorful 3D town.** Toy people made of six straight blocks, with painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a wide camera that shows the whole body and the town, and one small word at a time in the middle. Everything is built with code in Blender, so each video can add its own characters, things and places.
+**Block people in a colorful 3D town.** Toy people made of blocks that bend at the elbows and knees, with mitten hands, shoes, painted clothes, chunky hair and a simple drawn face, that walk, jump and get scared; a wide camera that shows the whole body and the town, and one small word at a time in the middle. Everything is built with code in Blender, so each video can add its own characters, things and places.
 
 **Good for:** stories told in first person ("in this town nobody can…"), jokes, mysteries, everyday situations with a twist.
 
@@ -77,7 +77,7 @@ def jump(w):
 | `push(t, dur)`, `kick(t, dur, leg)` | here `t` is the moment of the hit: the wind-up comes before |
 | `grab(t, dur, hand)` | bends down and picks something up: `hold` the prop from `t + dur / 2` |
 | `hold(thing, t, dur, hands)` | holds a prop in `'both'` hands, `'l'` or `'r'` |
-| `pose(t, dur, **joints)` | your own pose (the joints are `ZERO` in `engine/actor.py`). Arms and legs are one piece: they don't bend |
+| `pose(t, dur, **joints)` | your own pose (the joints are `ZERO` in `engine/actor.py`). `el_l`/`el_r` bend the elbows (90 = forearm forward), `ein_l`/`ein_r` turn that bend (90 = across the chest, -90 = outwards) and `kn_l`/`kn_r` bend the knees. The arms are short: the hands reach the chin from the side and meet in front of the chest, never further |
 
 Your own character, or a change to one that exists:
 ```python
@@ -105,8 +105,10 @@ def creature(b, head, torso):
     box((0.9, 0.65, 0.7), fur, head, (0, 0, 0.35), r=0.22, name='head')
     for k in 'lr':
         b.J['sh_' + k].location.x *= 0.72                                      # the body is narrower: the shoulders come in
-        box((0.16, 0.16, 0.8), fur, b.J['sh_' + k], (0, 0, -0.35), r=0.06)     # arms hang from the shoulders
-        box((0.2, 0.24, 0.75), fur, b.J['hip_' + k], (0, 0, -0.37), r=0.07)    # legs, from the hips
+        box((0.16, 0.16, 0.45), fur, b.J['sh_' + k], (0, 0, -0.12), r=0.06)    # upper arms hang from the shoulders
+        box((0.16, 0.16, 0.5), fur, b.J['el_' + k], (0, 0, -0.22), r=0.06)     # forearms, from the elbows: they bend
+        box((0.2, 0.24, 0.4), fur, b.J['hip_' + k], (0, 0, -0.18), r=0.07)     # thighs, from the hips
+        box((0.2, 0.24, 0.4), fur, b.J['kn_' + k], (0, 0, -0.19), r=0.07)      # shins, from the knees
     lights = [flat(oval(0.24, 0.24), eye, head, (x, -0.335, 0.45)) for x in (-0.2, 0.2)]
     jaw = flat(oval(0.4, 0.14), ink, head, (0, -0.335, 0.17))
 

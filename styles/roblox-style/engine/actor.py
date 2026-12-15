@@ -5,12 +5,16 @@ Times are seconds from the start of the scene. Places are (x, y) on the floor. A
 """
 import math
 
-from cast import CAST, FACES, HIP, U, Body
+from mathutils import Matrix
+
+from cast import CAST, FACES, HIP, KNEE, U, Body
 from kit import clamp, empty, mix, pop, rng, smooth
 
 ZERO = dict(z=0.0, lean=0.0, roll=0.0, spin=0.0, sq=1.0, hip_l=0.0, hip_r=0.0, out_l=0.0, out_r=0.0,
             sh_l=0.0, sh_r=0.0, wing_l=2.0, wing_r=2.0, tw_l=0.0, tw_r=0.0, wst=0.0, wyaw=0.0, wroll=0.0,
-            nod=0.0, hyaw=0.0, hroll=0.0, lift=0.0)
+            nod=0.0, hyaw=0.0, hroll=0.0, lift=0.0, el_l=8.0, el_r=8.0, ein_l=0.0, ein_r=0.0, kn_l=0.0, kn_r=0.0)
+# el: how much the elbow bends (0 straight, 90 the forearm points forward); ein: where the forearm points as it bends,
+# 90 = across the chest, -90 = outwards; kn: how much the knee bends (the shin goes back)
 
 
 def blend(a, b, k):
@@ -260,27 +264,30 @@ class Actor:
     def _base(self, t):
         p = dict(ZERO)
         b = math.sin(t * 2.6 + self.phase)
-        p.update(wst=0.8 * b, sh_l=2 * b, sh_r=-2 * b, sq=1 + 0.006 * b, nod=1.2 * math.sin(t * 1.7 + self.phase), hroll=1.5 * math.sin(t * 1.1 + self.phase))
+        p.update(wst=0.8 * b, sh_l=2 * b, sh_r=-2 * b, el_l=7 + 2 * b, el_r=7 - 2 * b, sq=1 + 0.006 * b, nod=1.2 * math.sin(t * 1.7 + self.phase), hroll=1.5 * math.sin(t * 1.1 + self.phase))
         t0, t1, a, c, gait, way = self.leg(t)
         if gait and t0 <= t <= t1 + 0.12:
             on = smooth((t - t0) / 0.1) * (1 - smooth((t - t1 + 0.06) / 0.16))
             q = way * math.dist(a, self.pos(t)) / self.size
             g = {}
             if gait == 'walk':
-                s = math.sin(q / 1.55 * 2 * math.pi)
-                g.update(hip_l=33 * s, hip_r=-33 * s, sh_l=-34 * s, sh_r=34 * s, wyaw=-4 * s, hyaw=3 * s, wroll=1.5 * s, lean=2 * way)
+                f = q / 1.55 * 2 * math.pi
+                s, k = math.sin(f), way * math.cos(f)
+                g.update(hip_l=33 * s, hip_r=-33 * s, sh_l=-34 * s, sh_r=34 * s, wyaw=-4 * s, hyaw=3 * s, wroll=1.5 * s, lean=2 * way,
+                         kn_l=5 + 34 * max(0.0, k), kn_r=5 + 34 * max(0.0, -k), el_l=14 + 16 * max(0.0, -s), el_r=14 + 16 * max(0.0, s))
             elif gait == 'sneak':
                 f = q / 1.0 * 2 * math.pi
                 s, k = math.sin(f), math.cos(f)
-                g.update(hip_l=17 * s, hip_r=-17 * s, sh_l=58 + 7 * s, sh_r=58 - 7 * s, wing_l=16, wing_r=16, tw_l=-16, tw_r=16,
-                         wyaw=-4 * s, wroll=2 * s, lean=12, nod=-5, lift=0.05 + 0.035 * abs(k))
+                g.update(hip_l=24 * s, hip_r=-24 * s, kn_l=34 + 30 * max(0.0, k), kn_r=34 + 30 * max(0.0, -k), sh_l=26 + 6 * s, sh_r=26 - 6 * s,
+                         wing_l=12, wing_r=12, el_l=96, el_r=96, ein_l=14, ein_r=14, wyaw=-4 * s, wroll=2 * s, lean=16, nod=-12, lift=0.02 * abs(k))
             else:
                 f = q / 2.3 * 2 * math.pi
                 s, k = math.sin(f), math.cos(f)
-                g.update(hip_l=54 * s, hip_r=-54 * s, sh_l=-66 * s, sh_r=66 * s, wyaw=-8 * s, lean=10, nod=-8, lift=0.12 * abs(k) ** 1.3)
+                g.update(hip_l=54 * s, hip_r=-54 * s, sh_l=-50 * s, sh_r=50 * s, el_l=88, el_r=88, wyaw=-8 * s, lean=10, nod=-8,
+                         kn_l=12 + 80 * max(0.0, k), kn_r=12 + 80 * max(0.0, -k), lift=0.12 * abs(k) ** 1.3)
                 if gait == 'panic':
                     w = math.sin(f * 2)
-                    g.update(sh_l=168 + 14 * w, sh_r=168 - 14 * w, wing_l=14, wing_r=14, lean=6)
+                    g.update(sh_l=168 + 14 * w, sh_r=168 - 14 * w, wing_l=14, wing_r=14, el_l=22, el_r=22, lean=6)
             for j, v in g.items():
                 p[j] = mix(p[j], v, on)
         return p
@@ -291,86 +298,92 @@ class Actor:
         on = pop(u / 0.24, 1.3) * smooth(left / 0.18) if left > 0 and u > 0 else 0.0
         h = o.get('hand', 'r')
         if name == 'wave':
-            return on, {'sh_' + h: 12, 'wing_' + h: 152, 'tw_' + h: 0, 'wroll': 3 if h == 'r' else -3, 'hroll': 7 if h == 'r' else -7,
-                        'wing_' + h + '+': 17 * math.sin(u * 13)}
+            return on, {'sh_' + h: 4, 'wing_' + h: 112, 'tw_' + h: 0, 'el_' + h: 85, 'ein_' + h: -90, 'wroll': 3 if h == 'r' else -3,
+                        'hroll': 7 if h == 'r' else -7, 'el_' + h + '+': 22 * math.sin(u * 13)}
         if name == 'point':
             s = 1 if h == 'l' else -1
-            return on, {'sh_' + h: 90 + o['up'], 'wing_' + h: 0, 'tw_' + h: o['yaw'], 'lean': 3, 'wyaw': -s * 8}
+            return on, {'sh_' + h: 90 + o['up'], 'wing_' + h: 0, 'tw_' + h: o['yaw'], 'el_' + h: 0, 'lean': 3, 'wyaw': -s * 8}
         if name == 'cheer':
             k = math.sin(u * 12)
-            return on, {'sh_l': 172 + 8 * k, 'sh_r': 172 - 8 * k, 'wing_l': 10, 'wing_r': 10, 'lift': 0.1 * abs(k), 'nod': -8}
+            return on, {'sh_l': 172 + 8 * k, 'sh_r': 172 - 8 * k, 'wing_l': 10, 'wing_r': 10, 'el_l': 18, 'el_r': 18, 'lift': 0.1 * abs(k), 'nod': -8,
+                        'kn_l': 30 * abs(k), 'kn_r': 30 * abs(k)}
         if name == 'shrug':
-            return on, {'sh_l': 26, 'sh_r': 26, 'wing_l': 46, 'wing_r': 46, 'hroll': 11, 'wst': -3}
+            return on, {'sh_l': 8, 'sh_r': 8, 'wing_l': 22, 'wing_r': 22, 'el_l': 88, 'el_r': 88, 'ein_l': -55, 'ein_r': -55, 'hroll': 11, 'wst': -3, 'nod': -4}
         if name == 'think':
-            return on, {'sh_r': 122, 'tw_r': 34, 'wing_r': 0, 'sh_l': 8, 'nod': -3, 'hroll': -9, 'hyaw': 8}
+            return on, {'sh_r': 50, 'tw_r': 18, 'wing_r': 0, 'el_r': 135, 'ein_r': 35, 'sh_l': 14, 'el_l': 70, 'ein_l': 70, 'nod': -3, 'hroll': -9, 'hyaw': 8}
         if name == 'facepalm':
-            return on, {'sh_r': 128, 'tw_r': 36, 'wing_r': 0, 'nod': 16, 'wst': 6}
+            return on, {'sh_r': 52, 'tw_r': 18, 'wing_r': 0, 'el_r': 134, 'ein_r': 38, 'nod': 18, 'wst': 6}
         if name == 'scare':
             hop = max(0.0, math.sin(clamp(u / 0.34) * math.pi))
             k = math.sin(u * 46) * clamp(u / 0.3)
-            return on, {'sh_l': 24 + 3 * k, 'sh_r': 24 - 3 * k, 'wing_l': 52, 'wing_r': 52, 'wst': -9, 'nod': 6, 'hip_l': 12, 'hip_r': -10, 'lift': 0.14 * hop, 'wroll': 1.4 * k}
+            return on, {'sh_l': 34 + 3 * k, 'sh_r': 34 - 3 * k, 'wing_l': 34, 'wing_r': 34, 'el_l': 75, 'el_r': 75, 'ein_l': 20, 'ein_r': 20, 'kn_l': 16, 'kn_r': 10, 'wst': -9, 'nod': 6, 'hip_l': 12, 'hip_r': -10, 'lift': 0.14 * hop, 'wroll': 1.4 * k}
         d = t1 - t0
         if name == 'nod':
             return on, {'nod+': 20 * max(0.0, math.sin(u * 14))}
         if name == 'no':
             return on, {'hyaw+': 26 * math.sin(u * 13), 'nod': 3}
         if name == 'bow':
-            return on, {'lean': 38, 'nod': 12, 'sh_l': 4, 'sh_r': 4, 'wing_l': 0, 'wing_r': 0}
+            return on, {'lean': 38, 'nod': 12, 'sh_l': 4, 'sh_r': 4, 'wing_l': 0, 'wing_r': 0, 'el_l': 4, 'el_r': 4}
         if name == 'look_around':
             return on, {'hyaw+': 44 * math.sin(2 * math.pi * u / max(d, 0.8)), 'nod': -4}
         if name == 'cross':
             a = o['away']
-            return on, {'sh_l': 74, 'sh_r': 80, 'wing_l': 0, 'wing_r': 0, 'tw_l': -62, 'tw_r': 62, 'nod': -9, 'hyaw': a,
+            return on, {'sh_l': 70, 'sh_r': 76, 'wing_l': 4, 'wing_r': 4, 'tw_l': -30, 'tw_r': 30, 'el_l': 30, 'el_r': 26, 'ein_l': 80, 'ein_r': 84, 'nod': -9, 'hyaw': a,
                         'hroll': 5 if a >= 0 else -5, 'wst': -3}
         if name == 'clap':
-            c = 22 + 20 * abs(math.sin(u * 9))
-            return on, {'sh_l': 82, 'sh_r': 82, 'wing_l': 0, 'wing_r': 0, 'tw_l': -c, 'tw_r': c, 'nod': -4}
+            c = 40 + 32 * abs(math.sin(u * 9))
+            return on, {'sh_l': 34, 'sh_r': 34, 'wing_l': 0, 'wing_r': 0, 'el_l': 72, 'el_r': 72, 'ein_l': c, 'ein_r': c, 'nod': -4}
         if name == 'hug':
-            return on, {'sh_l': 86, 'sh_r': 86, 'wing_l': 0, 'wing_r': 0, 'tw_l': -30, 'tw_r': 30, 'lean': 6, 'hroll': 6,
+            return on, {'sh_l': 74, 'sh_r': 74, 'wing_l': 12, 'wing_r': 12, 'el_l': 50, 'el_r': 50, 'ein_l': 55, 'ein_r': 55, 'lean': 6, 'hroll': 6,
                         'wyaw+': 4 * math.sin(u * 3)}
         if name == 'push':
             k = smooth((u - 0.15) / 0.12)
-            return on, blend(dict(sh_l=30, sh_r=30, wing_l=0, wing_r=0, tw_l=-6, tw_r=6, lean=-5, hip_l=0, hip_r=0),
-                             dict(sh_l=92, sh_r=92, wing_l=0, wing_r=0, tw_l=-8, tw_r=8, lean=16, hip_l=22, hip_r=-8), k)
+            return on, blend(dict(sh_l=30, sh_r=30, wing_l=0, wing_r=0, el_l=110, el_r=110, ein_l=12, ein_r=12, lean=-5, hip_l=0, hip_r=0, kn_l=10, kn_r=10),
+                             dict(sh_l=90, sh_r=90, wing_l=0, wing_r=0, el_l=4, el_r=4, ein_l=0, ein_r=0, lean=16, hip_l=26, hip_r=-12, kn_l=20, kn_r=4), k)
         if name == 'pull':
             s = math.sin(u * 9)
-            return on, {'sh_l': 78, 'sh_r': 78, 'wing_l': 0, 'wing_r': 0, 'tw_l': -14, 'tw_r': 14, 'lean': -14, 'hip_l': 20, 'hip_r': -6,
-                        'lean+': 5 * s, 'sh_l+': 4 * s, 'sh_r+': 4 * s}
+            return on, {'sh_l': 58, 'sh_r': 58, 'wing_l': 0, 'wing_r': 0, 'el_l': 50, 'el_r': 50, 'ein_l': 16, 'ein_r': 16, 'lean': -14,
+                        'hip_l': 24, 'hip_r': -6, 'kn_l': 6, 'kn_r': 26, 'lean+': 5 * s, 'el_l+': 14 * s, 'el_r+': 14 * s}
         if name == 'grab':
             b = math.sin(math.pi * clamp(u / d))
-            return on, {'lean': 34 * b, 'nod': 8 * b, 'sh_' + h: 40 * b, 'wing_' + h: 0}
+            return on, {'lean': 30 * b, 'nod': 8 * b, 'sh_' + h: 40 * b, 'wing_' + h: 0, 'el_' + h: 12, 'hip_l': 26 * b, 'hip_r': 26 * b,
+                        'kn_l': 50 * b, 'kn_r': 50 * b}
         if name == 'kick':
             l, other = o['leg'], 'r' if o['leg'] == 'l' else 'l'
             k = smooth((u - 0.2) / 0.1)
-            return on, blend({'hip_' + l: -28, 'hip_' + other: 0, 'lean': 5, 'sh_' + l: 24, 'sh_' + other: -16, 'wing_l': 2, 'wing_r': 2},
-                             {'hip_' + l: 75, 'hip_' + other: 0, 'lean': -12, 'sh_' + l: -20, 'sh_' + other: 34, 'wing_l': 30, 'wing_r': 30}, k)
+            return on, blend({'hip_' + l: -20, 'kn_' + l: 85, 'hip_' + other: 0, 'kn_' + other: 14, 'lean': 5, 'sh_' + l: 24, 'sh_' + other: -16,
+                              'wing_l': 2, 'wing_r': 2, 'el_l': 40, 'el_r': 40},
+                             {'hip_' + l: 75, 'kn_' + l: 0, 'hip_' + other: 0, 'kn_' + other: 10, 'lean': -12, 'sh_' + l: -20, 'sh_' + other: 34,
+                              'wing_l': 30, 'wing_r': 30, 'el_l': 30, 'el_r': 30}, k)
         if name == 'stomp':
             s = math.sin(u * 2 * math.pi * 2.4)
-            return on, {'hip_l': 32 * max(0.0, s), 'hip_r': 32 * max(0.0, -s), 'sh_l': -14, 'sh_r': -14, 'wing_l': 14, 'wing_r': 14,
+            return on, {'hip_l': 40 * max(0.0, s), 'hip_r': 40 * max(0.0, -s), 'kn_l': 70 * max(0.0, s), 'kn_r': 70 * max(0.0, -s),
+                        'sh_l': -14, 'sh_r': -14, 'wing_l': 14, 'wing_r': 14, 'el_l': 20, 'el_r': 20,
                         'lean': 6, 'nod': 8, 'wroll+': 3 * s, 'hroll+': -4 * s}
         if name == 'cry':
-            return on, {'sh_l': 132, 'sh_r': 132, 'wing_l': 0, 'wing_r': 0, 'tw_l': -40, 'tw_r': 40, 'nod': 18, 'lean': 8,
+            return on, {'sh_l': 52, 'sh_r': 52, 'tw_l': -16, 'tw_r': 16, 'wing_l': 0, 'wing_r': 0, 'el_l': 134, 'el_r': 134, 'ein_l': 40, 'ein_r': 40, 'nod': 20, 'lean': 8,
                         'lift': 0.015 * abs(math.sin(u * 8)), 'wst+': 3 * math.sin(u * 16)}
         if name == 'laugh':
             s = math.sin(u * 15)
-            return on, {'sh_l': 28, 'sh_r': 28, 'wing_l': 0, 'wing_r': 0, 'tw_l': -55, 'tw_r': 55, 'lean': -9, 'nod': -14,
+            return on, {'sh_l': 10, 'sh_r': 10, 'wing_l': 4, 'wing_r': 4, 'el_l': 78, 'el_r': 78, 'ein_l': 70, 'ein_r': 70, 'lean': -9, 'nod': -14,
                         'lift': 0.035 * abs(s), 'wst+': 3 * s}
         if name == 'dance':
             s, c = math.sin(u * 2 * math.pi * 1.8), math.cos(u * 2 * math.pi * 1.8)
-            return on, {'sh_l': 95 + 65 * s, 'sh_r': 95 - 65 * s, 'wing_l': 28, 'wing_r': 28, 'wroll': 7 * s, 'hroll': -9 * s,
+            return on, {'sh_l': 95 + 65 * s, 'sh_r': 95 - 65 * s, 'wing_l': 28, 'wing_r': 28, 'el_l': 55 - 35 * s, 'el_r': 55 + 35 * s,
+                        'kn_l': 25 * max(0.0, s), 'kn_r': 25 * max(0.0, -s), 'wroll': 7 * s, 'hroll': -9 * s,
                         'lift': 0.05 * abs(c), 'hip_l': 14 * max(0.0, s), 'hip_r': 14 * max(0.0, -s), 'wyaw': 10 * s}
         if name == 'pose':
             return on, o['joints']
         if name == 'sit':
             drop = HIP - o['high']
-            return smooth(u / 0.3) * smooth(left / 0.3), {'hip_l': 88, 'hip_r': 88, 'z': U / 2 - drop, 'sh_l': 34, 'sh_r': 34}
+            return smooth(u / 0.3) * smooth(left / 0.3), {'hip_l': 88, 'hip_r': 88, 'kn_l': 86, 'kn_r': 86, 'el_l': 30, 'el_r': 30, 'z': U / 2 - drop, 'sh_l': 34, 'sh_r': 34}
         return 0.0, {}
 
     def _jump(self, p, t, t0, o):
         """The jump works on the whole body: squat, stretch, fly, land, recover."""
         u, hi, air = t - t0, o['high'], o['air']
-        squat = dict(hip_l=14, hip_r=-14, sh_l=-48, sh_r=-48, lean=12)
-        fly = dict(hip_l=24, hip_r=-20, sh_l=165, sh_r=165, wing_l=14, wing_r=14, nod=-6, lean=0)
+        squat = dict(hip_l=52, hip_r=48, kn_l=96, kn_r=92, sh_l=-44, sh_r=-44, el_l=20, el_r=20, lean=26)
+        fly = dict(hip_l=34, hip_r=-8, kn_l=62, kn_r=40, sh_l=165, sh_r=165, el_l=18, el_r=18, wing_l=14, wing_r=14, nod=-6, lean=0)
         if u < 0.2:
             k = smooth(u / 0.12) * (1 - smooth((u - 0.14) / 0.06) * 0.8)
             q, s = squat, 1 - 0.1 * k
@@ -419,8 +432,10 @@ class Actor:
                 for s in 'lr':
                     p['sh_' + s], p['wing_' + s] = mix(p['sh_' + s], 66, k), mix(p['wing_' + s], 0, k)
                     p['tw_' + s] = mix(p['tw_' + s], -20 if s == 'l' else 20, k)
+                    p['el_' + s] = mix(p['el_' + s], 6, k)
             else:
                 p['sh_' + hands] = mix(p['sh_' + hands], 82, k)
+                p['el_' + hands] = mix(p['el_' + hands], 4, k)
         for name, t0, t1, o in self.acts:
             if not t0 <= t <= t1:
                 continue
@@ -446,7 +461,10 @@ class Actor:
         r.rotation_euler = (0, 0, R(self.yaw(t) + p['spin']))
         r.scale = (self.size,) * 3
         # the lowest corner of the legs touches the floor
-        reach = max(HIP * math.cos(R(p['hip_' + s])) + U / 2 * abs(math.sin(R(p['hip_' + s]))) for s in 'lr')
+        def reach_of(s):
+            a, k = R(p['hip_' + s]), R(p['hip_' + s] - p['kn_' + s])           # the thigh, and the shin that bends back from it
+            return KNEE * math.cos(a) + (HIP - KNEE) * math.cos(k) + U / 2 * abs(math.sin(k))
+        reach = max(reach_of(s) for s in 'lr')
         down = p.get('_down', 0.0)
         sitting = min(p['hip_l'], p['hip_r']) > 60 and not down
         g = 0.0 if sitting else (reach - HIP) * (1 - down)
@@ -460,6 +478,9 @@ class Actor:
         for k, side in (('l', 1), ('r', -1)):
             J['hip_' + k].rotation_euler = (R(-p['hip_' + k]), R(-side * p['out_' + k]), 0)
             J['sh_' + k].rotation_euler = (R(-p['sh_' + k]), R(-side * p['wing_' + k] * clamp(3 * math.cos(R(p['sh_' + k])), -1, 1)), R(p['tw_' + k]))
+            bend = Matrix.Rotation(R(-side * p['ein_' + k]), 3, 'Z') @ Matrix.Rotation(R(-max(0.0, p['el_' + k])), 3, 'X')
+            J['el_' + k].rotation_quaternion = bend.to_quaternion()
+            J['kn_' + k].rotation_euler = (R(max(0.0, p['kn_' + k])), 0, 0)
         look = self._look(t)
         # yaw is measured from the camera's side: the head turns part of the way and the eyes do the rest
         J['head'].rotation_euler = (R(p['nod'] - 16 * look[1]), R(p['hroll']), R(p['hyaw'] + 30 * look[0]))
