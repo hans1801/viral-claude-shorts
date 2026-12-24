@@ -17,7 +17,7 @@ More styles are coming.
 
 ## Channel kit (in Spanish)
 
-[`kit-canal/`](kit-canal/README.md) has the 7 Claude Code agents, the script-writing skill and the rules I use to run a shorts channel, ready to adapt to your niche. It also includes the [results of my first 124 reels](kit-canal/datos/README.md), the ones almost nobody watched too. It's optional: the generator works without it.
+[`kit-canal/`](kit-canal/README.md) has the 7 Claude Code agents, the script-writing skill and the rules I use to run a shorts channel, ready to adapt to your niche. It also includes the [results of my first 124 reels](https://hans1801.github.io/viral-claude-shorts/kit-canal/datos/), the ones almost nobody watched too. It's optional: the generator works without it.
 
 ## How it works
 

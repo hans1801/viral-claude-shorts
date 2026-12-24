@@ -2,7 +2,7 @@
 
 Corte: reporte del 14 de diciembre de 2026.
 
-- `index.html`: gráficas y tabla. Descárgalo y ábrelo en tu navegador.
+- [Gráficas y tabla](https://hans1801.github.io/viral-claude-shorts/kit-canal/datos/): se abre en el navegador. Es el archivo `index.html`.
 - `reels.csv`: una fila por reel, con su enlace.
 - `reels.json`: la evolución de cada reel. Cada elemento de `serie` es `[reporte, vistas, compartidos, seguidores]`.
 

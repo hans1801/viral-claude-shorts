@@ -2,7 +2,7 @@
 
 El equipo de Claude Code que uso para mi página de curiosidades, en una versión limpia para que la adaptes a tu nicho.
 
-**No es una fórmula para hacerse viral.** De los primeros 124 reels, 4 sumaron el 85 % de las vistas. Los datos están en [`datos/`](datos/).
+**No es una fórmula para hacerse viral.** De los primeros 124 reels, 4 sumaron el 85 % de las vistas. Mira [las gráficas](https://hans1801.github.io/viral-claude-shorts/kit-canal/datos/) o descarga los [datos](datos/).
 
 Es la versión de diciembre de 2026. No es la misma que tenía cuando salieron esos 4 reels: las reglas fueron cambiando.
 
